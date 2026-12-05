@@ -3,6 +3,7 @@ const app = express();
 app.use(express.json());
 
 const INVENTORY_URL = process.env.INVENTORY_URL || "http://localhost:4001";
+const inventory = require("./inventory-client").createInventoryClient(INVENTORY_URL);
 const bookings = [];
 let nextId = 1;
 
@@ -20,16 +21,14 @@ app.post("/bookings", async (req, res) => {
   }
 
   try {
-    const availabilityResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/availability`);
-    const availability = await availabilityResponse.json();
-    if (!availabilityResponse.ok) return res.status(availabilityResponse.status).json(availability);
-    if (!availability.available) {
+    const availability = await inventory.getAvailability(roomId);
+    if (!availability.ok) return res.status(availability.status).json(availability.body);
+    if (!availability.body.available) {
       return res.status(409).json({ error: { code: "ROOM_UNAVAILABLE", message: "La habitación no está disponible" } });
     }
 
-    const reserveResponse = await fetch(`${INVENTORY_URL}/rooms/${encodeURIComponent(roomId)}/reserve`, { method: "POST" });
-    const reserveResult = await reserveResponse.json();
-    if (!reserveResponse.ok) return res.status(reserveResponse.status).json(reserveResult);
+    const reservation = await inventory.reserveRoom(roomId);
+    if (!reservation.ok) return res.status(reservation.status).json(reservation.body);
 
     const booking = {
       id: `B${String(nextId++).padStart(4, "0")}`,
