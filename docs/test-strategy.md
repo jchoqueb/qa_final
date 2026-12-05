@@ -173,13 +173,13 @@ Las pruebas **detectan** los riesgos; no los eliminan. El riesgo residual indica
 
 | ID | Prioridad inicial | Pruebas que lo mitigan | Gate | Riesgo residual | Recomendación para reducirlo |
 |---|---|---|---|---|---|
-| R-01 | Crítica | IT-05, IT-08, UI-06, PERF-03 | QG-2, QG-4 | **Crítica** mientras no se corrija el código | Timeout en las llamadas a Inventory (`AbortSignal.timeout`) y circuit breaker |
+| R-01 | Crítica | IT-05, IT-08, IT-09, UI-06, PERF-03 | QG-2, QG-4 | **Crítica** mientras no se corrija el código | Timeout en las llamadas a Inventory (`AbortSignal.timeout`) y circuit breaker |
 | R-02 | Crítica | CT-01…CT-06 | QG-3 | **Baja**: el gate impide integrar un cambio incompatible | Publicar contratos en un Pact Broker y usar `can-i-deploy` antes del despliegue |
 | R-06 | Crítica | UI-07 | QG-4 | **Alta** mientras no se corrija el código | Renderizar datos de usuario con `textContent` o escapado; política CSP |
 | R-04 | Alta | IT-06 | QG-2 | **Alta** mientras no se corrija el código | Compensación (liberar la habitación si falla el registro) u operación idempotente |
 | R-09 | Alta | Medición por salto en k6 (gateway frente a servicios directos) en PERF-02 y PERF-03 | — | **Media**: la medición externa permite aislar el salto lento | Logs estructurados con `requestId` y endpoint de métricas por servicio |
 | R-07 | Alta | PERF-01…PERF-04 | QG-5, QG-6 | **Media**: los thresholds detectan regresiones de rendimiento antes de integrar | Reutilizar conexiones (keep-alive) y reducir saltos HTTP en el flujo de reserva |
-| R-03 | Media | IT-01, IT-02, IT-07, UI-02, UI-03, UI-05 | QG-2, QG-4 | **Baja**: prevenido por diseño y protegido por regresión | Mantener la operación de bloqueo atómica ante cambios de persistencia |
+| R-03 | Media | IT-01, IT-02, IT-07, IT-10, UI-02, UI-03, UI-05 | QG-2, QG-4 | **Baja**: prevenido por diseño y protegido por regresión | Mantener la operación de bloqueo atómica ante cambios de persistencia |
 | R-05 | Media | IT-04, UI-04 | QG-2, QG-4 | **Media** mientras no se unifiquen las reglas | Aplicar la misma regla en UI y API (longitud mínima y `trim`) |
 | R-08 | Baja | IT-09 | QG-2 | **Baja** | Reescribir la ruta mediante `req.url` en lugar de `req.path` |
 
@@ -206,7 +206,7 @@ flowchart TB
     P["Rendimiento (k6) · 4 escenarios<br/>¿Responde dentro de objetivo bajo carga?"]
     U["UI (Playwright) · 7 escenarios<br/>¿El usuario completa los flujos críticos?"]
     C["Contrato (Pact) · 6 interacciones<br/>¿Las interfaces entre servicios son compatibles?"]
-    I["Integración (Jest) · 9 escenarios<br/>¿Booking e Inventory colaboran correctamente?"]
+    I["Integración (Jest) · 10 escenarios / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
     S["Análisis estático (ESLint)"]
     P --- U --- C --- I --- S
 ```
@@ -224,15 +224,16 @@ flowchart TB
 
 | ID | Escenario | Resultado esperado | Riesgo |
 |---|---|---|---|
-| IT-01 | Reserva exitosa de habitación disponible | 201, `status: CONFIRMED`; la habitación pasa a `available:false`; la reserva aparece en `GET /bookings` | R-03 |
+| IT-01 | Reserva exitosa de habitación disponible | 201, `status: CONFIRMED`, nombre recortado; la habitación pasa a `available:false`; la reserva aparece en `GET /bookings`; un segundo intento sobre la misma habitación recibe 409 | R-03 |
 | IT-02 | Habitación no disponible (R103) | 409 `ROOM_UNAVAILABLE`; no se crea reserva; inventario sin cambios | R-03 |
-| IT-03 | Habitación inexistente (R999) | 404 `ROOM_NOT_FOUND` propagado de forma controlada; no se crea reserva | R-02 |
-| IT-04 | Datos inválidos (tabla: nombre vacío, solo espacios, nights 0 / 31 / decimal / texto, roomId no string) | 400 `VALIDATION_ERROR`; **el stub de Inventory no recibe ninguna llamada** | R-05 |
-| IT-05 | Inventory no disponible (conexión rechazada) | 503 `INVENTORY_SERVICE_UNAVAILABLE`; no se crea reserva | R-01 |
-| IT-06 | Inventory responde a `/reserve` con un cuerpo no procesable | Respuesta distinta de 201; se verifica si la habitación queda bloqueada sin reserva (consistencia) | R-04 |
-| IT-07 | Dos solicitudes concurrentes sobre la misma habitación | Exactamente una 201 y una 409; una sola reserva registrada | R-03 |
-| IT-08 | Inventory responde con latencia elevada | Booking debería responder de forma controlada dentro de un tiempo acotado | R-01 |
-| IT-09 | Rutas del gateway hacia ambos servicios | Las rutas documentadas responden con el código del servicio destino | R-08 |
+| IT-03 | Habitación inexistente (R999) y `roomId` con caracteres de ruta | 404 `ROOM_NOT_FOUND` propagado de forma controlada; no se crea reserva | R-02 |
+| IT-04 | Datos inválidos (14 casos en tabla) y valores límite `nights` = 1 y 30 | Inválidos: 400 `VALIDATION_ERROR` y **el stub de Inventory no recibe ninguna llamada**. Límites: 201. Incluye DEF-04 | R-05 |
+| IT-05 | Inventory no disponible (conexión rechazada) | 503 `INVENTORY_SERVICE_UNAVAILABLE`; no se crea reserva; Booking sigue operativo | R-01 |
+| IT-06 | Inventory responde a `/reserve` con un cuerpo no procesable | 503 controlado y sin reserva registrada; con un stub con estado se verifica que la habitación no quede bloqueada (DEF-03) | R-04 |
+| IT-07 | 5 solicitudes concurrentes sobre la misma habitación; 2 concurrentes sobre habitaciones distintas | Exactamente una 201 y cuatro 409; una sola reserva; IDs únicos en reservas simultáneas | R-03 |
+| IT-08 | Inventory responde con 6 s de latencia | Booking debería responder 503 en menos de 3 s (DEF-02) | R-01 |
+| IT-09 | Rutas del gateway hacia ambos servicios y gateway con Booking caído | Las rutas responden con el código y cuerpo del servicio destino; 503 `UPSTREAM_UNAVAILABLE` si un servicio no responde, sin afectar al otro. Incluye DEF-01 | R-08, R-01 |
+| IT-10 | Conflicto tardío: disponibilidad positiva pero `/reserve` responde 409; disponibilidad negativa | Se propaga 409 sin crear reserva; Booking consulta antes de reservar y no reserva si la habitación no está disponible | R-03 |
 
 ### 5.2 Contrato
 
@@ -437,13 +438,13 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 | Riesgo | RPN · Prioridad | Integración | Contrato | UI | Rendimiento | Gate | Residual |
 |---|---|---|---|---|---|---|---|
-| R-01 Proveedor lento o caído | 27 · Crítica | IT-05, IT-08 | — | UI-06 | PERF-03 | QG-2, QG-4 | Crítica |
+| R-01 Proveedor lento o caído | 27 · Crítica | IT-05, IT-08, IT-09 | — | UI-06 | PERF-03 | QG-2, QG-4 | Crítica |
 | R-02 Ruptura de contrato | 18 · Crítica | IT-03 | CT-01…CT-06 | — | — | QG-3 | Baja |
 | R-06 XSS almacenado | 18 · Crítica | — | — | UI-07 | — | QG-4 | Alta |
 | R-04 Estado inconsistente | 12 · Alta | IT-06 | — | — | — | QG-2 | Alta |
 | R-09 Falta de observabilidad | 12 · Alta | — | — | — | PERF-02, PERF-03 (medición por salto) | QG-6 | Media |
 | R-07 Degradación bajo carga | 12 · Alta | — | — | — | PERF-01…PERF-04 | QG-5, QG-6 | Media |
-| R-03 Doble reserva | 9 · Media | IT-01, IT-02, IT-07 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
+| R-03 Doble reserva | 9 · Media | IT-01, IT-02, IT-07, IT-10 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
 | R-05 Validación inconsistente | 6 · Media | IT-04 | — | UI-04 | — | QG-2, QG-4 | Media |
 | R-08 Enrutamiento del gateway | 4 · Baja | IT-09 | — | — | — | QG-2 | Baja |
 | RP-01 Pruebas no deterministas _(proyecto)_ | Alta | Reset en todas | Provider states | Reset en todas | Seed en `setup()` | Tasa de inestabilidad | Baja |
@@ -458,7 +459,7 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 | Suite | Total | Aprobadas | Fallidas | Evidencia |
 |---|---|---|---|---|
-| Integración | | | | |
+| Integración | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
 | Contrato | | | | |
 | UI | | | | |
 | Rendimiento (smoke/load/stress/spike) | | | | |
@@ -467,10 +468,10 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 | ID | Descripción | Severidad | Estado | Detectado por |
 |---|---|---|---|---|
-| DEF-01 | `GET /api/inventory` (ruta raíz del gateway) responde 404; las subrutas funcionan. El gateway intenta reasignar `req.path`, que es de solo lectura | Baja | Confirmado (prueba manual preliminar) | IT-09 |
-| DEF-02 | Booking no aplica timeout a las llamadas a Inventory | _Por confirmar_ | Hipótesis del análisis de código | IT-08 |
-| DEF-03 | Posible bloqueo de habitación sin reserva registrada ante respuesta no procesable del proveedor | _Por confirmar_ | Hipótesis del análisis de código | IT-06 |
-| DEF-04 | Validación de `customerName` inconsistente entre UI y API | _Por confirmar_ | Hipótesis del análisis de código | IT-04, UI-04 |
+| DEF-01 | `GET /api/inventory` (ruta raíz del gateway) responde 404; las subrutas funcionan. El gateway intenta reasignar `req.path`, que es de solo lectura | Baja | Confirmado | IT-09 |
+| DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | Confirmado | IT-08 |
+| DEF-03 | Habitación bloqueada sin reserva registrada ante un fallo posterior al bloqueo | Alta | Confirmado | IT-06 |
+| DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | Confirmado (API); UI pendiente | IT-04, UI-04 |
 | DEF-05 | Posible XSS almacenado en el listado de reservas | _Por confirmar_ | Hipótesis del análisis de código | UI-07 |
 
 El detalle de cada defecto (pasos para reproducir, resultado esperado y obtenido, evidencia) se registra en [`defectos.md`](defectos.md).
