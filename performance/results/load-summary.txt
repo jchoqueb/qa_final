@@ -1,0 +1,32 @@
+Reserva360 · k6 · escenario: LOAD
+Duración: 363 s · VUs máx: 21
+
+Volumen y errores
+  http_reqs ............ 10128 (27.87 req/s)
+  iterations ........... 5062
+  http_req_failed ...... 0.00 %
+  checks ............... 100.00 %
+  reservas confirmadas . 301
+  conflictos 409 ....... 0
+  errores 5xx/red ...... 0
+  dataset agotado ...... 0
+  datos recibidos ...... 504.3 MB
+
+Tiempos de respuesta     avg        p(90)      p(95)      p(99)      max
+  Consultas (GET) vía gateway               
+                        8.1 ms     15.0 ms    22.3 ms    43.2 ms    545.9 ms
+  Creación de reserva (POST) vía gateway    
+                        8.8 ms     14.3 ms    19.1 ms    39.1 ms    48.2 ms
+  Flujo de reserva completo (GET + POST)    
+                        15.6 ms    24.0 ms    37.0 ms    61.0 ms    132.0 ms
+  Detalle de habitación vía gateway         
+                        6.5 ms     8.8 ms     13.4 ms    31.0 ms    412.3 ms
+  Detalle de habitación directo a Inventory 
+                        1.2 ms     2.0 ms     3.0 ms     9.0 ms     18.8 ms
+
+Thresholds (Quality Gate)
+  PASA   http_req_duration{flow:query}: p(95)<800
+  PASA   http_req_failed: rate<0.01
+  PASA   checks: rate>0.99
+  PASA   http_req_duration{flow:booking}: p(95)<1500
+  PASA   booking_flow_duration: p(95)<1500

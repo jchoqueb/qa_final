@@ -1,0 +1,32 @@
+Reserva360 · k6 · escenario: SPIKE
+Duración: 211 s · VUs máx: 41
+
+Volumen y errores
+  http_reqs ............ 5840 (27.72 req/s)
+  iterations ........... 2918
+  http_req_failed ...... 0.00 %
+  checks ............... 100.00 %
+  reservas confirmadas . 166
+  conflictos 409 ....... 0
+  errores 5xx/red ...... 0
+  dataset agotado ...... 0
+  datos recibidos ...... 291.1 MB
+
+Tiempos de respuesta     avg        p(90)      p(95)      p(99)      max
+  Consultas (GET) vía gateway               
+                        5.2 ms     9.6 ms     14.9 ms    31.1 ms    68.1 ms
+  Creación de reserva (POST) vía gateway    
+                        6.3 ms     10.5 ms    12.0 ms    24.6 ms    32.8 ms
+  Flujo de reserva completo (GET + POST)    
+                        11.1 ms    18.0 ms    22.8 ms    36.8 ms    48.0 ms
+  Detalle de habitación vía gateway         
+                        4.4 ms     6.6 ms     10.0 ms    27.5 ms    40.0 ms
+  Detalle de habitación directo a Inventory 
+                        1.3 ms     2.7 ms     4.5 ms     9.0 ms     11.0 ms
+
+Thresholds (Quality Gate)
+  PASA   http_req_duration{flow:query}: p(95)<800
+  PASA   http_req_failed: rate<0.01
+  PASA   checks: rate>0.99
+  PASA   booking_flow_duration: p(95)<1500
+  PASA   http_req_duration{flow:booking}: p(95)<1500

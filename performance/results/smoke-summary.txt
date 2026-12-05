@@ -1,0 +1,32 @@
+Reserva360 · k6 · escenario: SMOKE
+Duración: 64 s · VUs máx: 1
+
+Volumen y errores
+  http_reqs ............ 58 (0.91 req/s)
+  iterations ........... 9
+  http_req_failed ...... 0.00 %
+  checks ............... 100.00 %
+  reservas confirmadas . 9
+  conflictos 409 ....... 0
+  errores 5xx/red ...... 0
+  dataset agotado ...... 0
+  datos recibidos ...... 1.2 MB
+
+Tiempos de respuesta     avg        p(90)      p(95)      p(99)      max
+  Consultas (GET) vía gateway               
+                        9.5 ms     20.8 ms    26.5 ms    51.1 ms    59.2 ms
+  Creación de reserva (POST) vía gateway    
+                        36.0 ms    69.8 ms    121.5 ms   162.8 ms   173.1 ms
+  Flujo de reserva completo (GET + POST)    
+                        45.7 ms    81.8 ms    131.4 ms   171.1 ms   181.0 ms
+  Detalle de habitación vía gateway         
+                        8.2 ms     10.2 ms    11.2 ms    12.0 ms    12.2 ms
+  Detalle de habitación directo a Inventory 
+                        1.3 ms     1.8 ms     1.9 ms     2.0 ms     2.1 ms
+
+Thresholds (Quality Gate)
+  PASA   http_req_duration{flow:query}: p(95)<800
+  PASA   http_req_failed: rate<0.01
+  PASA   booking_flow_duration: p(95)<1500
+  PASA   checks: rate>0.99
+  PASA   http_req_duration{flow:booking}: p(95)<1500

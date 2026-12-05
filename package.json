@@ -17,10 +17,11 @@
     "test:contract": "npm run test:contract:consumer && npm run test:contract:provider",
     "test:ui": "playwright test",
     "test": "npm run test:integration && npm run test:contract && npm run test:ui",
-    "perf:smoke": "k6 run performance/scenarios/smoke.js",
-    "perf:load": "k6 run performance/scenarios/load.js",
-    "perf:stress": "k6 run performance/scenarios/stress.js",
-    "perf:spike": "k6 run performance/scenarios/spike.js"
+    "perf:smoke": "k6 run --out web-dashboard=export=performance/results/smoke-report.html performance/scenarios/smoke.js",
+    "perf:load": "k6 run --out web-dashboard=export=performance/results/load-report.html performance/scenarios/load.js",
+    "perf:stress": "k6 run --out web-dashboard=export=performance/results/stress-report.html performance/scenarios/stress.js",
+    "perf:spike": "k6 run --out web-dashboard=export=performance/results/spike-report.html performance/scenarios/spike.js",
+    "perf:breakpoint": "k6 run --out web-dashboard=export=performance/results/breakpoint-report.html performance/scenarios/breakpoint.js"
   },
   "engines": {
     "node": ">=20"

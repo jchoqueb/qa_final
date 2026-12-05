@@ -1,0 +1,22 @@
+Reserva360 · k6 · escenario: BREAKPOINT
+Duración: 360 s · VUs máx: 50
+
+Volumen y errores
+  http_reqs ............ 81602 (226.51 req/s)
+  iterations ........... 40799
+  http_req_failed ...... 0.00 %
+  checks ............... 100.00 %
+  reservas confirmadas . 0
+  conflictos 409 ....... 0
+  errores 5xx/red ...... 0
+  dataset agotado ...... 0
+  datos recibidos ...... 4660.5 MB
+
+Tiempos de respuesta     avg        p(90)      p(95)      p(99)      max
+  Consultas (GET) vía gateway               
+                        3.2 ms     5.8 ms     7.8 ms     20.3 ms    167.9 ms
+
+Thresholds (Quality Gate)
+  PASA   checks: rate>0.99
+  PASA   http_req_duration{flow:query}: p(95)<800
+  PASA   http_req_failed: rate<0.01

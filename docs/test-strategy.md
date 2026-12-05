@@ -178,7 +178,7 @@ Las pruebas **detectan** los riesgos; no los eliminan. El riesgo residual indica
 | R-06 | Crítica | UI-07 | QG-4 | **Alta** mientras no se corrija el código | Renderizar datos de usuario con `textContent` o escapado; política CSP |
 | R-04 | Alta | IT-06 | QG-2 | **Alta** mientras no se corrija el código | Compensación (liberar la habitación si falla el registro) u operación idempotente |
 | R-09 | Alta | Medición por salto en k6 (gateway frente a servicios directos) en PERF-02 y PERF-03 | — | **Media**: la medición externa permite aislar el salto lento | Logs estructurados con `requestId` y endpoint de métricas por servicio |
-| R-07 | Alta | PERF-01…PERF-04 | QG-5, QG-6 | **Media**: los thresholds detectan regresiones de rendimiento antes de integrar | Reutilizar conexiones (keep-alive) y reducir saltos HTTP en el flujo de reserva |
+| R-07 | Alta | PERF-01…PERF-05 | QG-5, QG-6 | **Media**: los thresholds detectan regresiones de rendimiento antes de integrar | Reutilizar conexiones (keep-alive) y reducir saltos HTTP en el flujo de reserva |
 | R-03 | Media | IT-01, IT-02, IT-07, IT-10, UI-02, UI-03, UI-05 | QG-2, QG-4 | **Baja**: prevenido por diseño y protegido por regresión | Mantener la operación de bloqueo atómica ante cambios de persistencia |
 | R-05 | Media | IT-04, UI-04 | QG-2, QG-4 | **Media** mientras no se unifiquen las reglas | Aplicar la misma regla en UI y API (longitud mínima y `trim`) |
 | R-08 | Baja | IT-09 | QG-2 | **Baja** | Reescribir la ruta mediante `req.url` en lugar de `req.path` |
@@ -203,7 +203,7 @@ La distribución sigue el principio de la pirámide de pruebas: más verificacio
 
 ```mermaid
 flowchart TB
-    P["Rendimiento (k6) · 4 escenarios<br/>¿Responde dentro de objetivo bajo carga?"]
+    P["Rendimiento (k6) · 4 escenarios + breakpoint<br/>¿Responde dentro de objetivo bajo carga?"]
     U["UI (Playwright) · 7 escenarios / 12 casos<br/>¿El usuario completa los flujos críticos?"]
     C["Contrato (Pact) · 6 interacciones<br/>¿Las interfaces entre servicios son compatibles?"]
     I["Integración (Jest) · 10 escenarios / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
@@ -300,9 +300,12 @@ La misma demostración se repetirá en el pipeline mediante un pull request con 
 | PERF-01 | Smoke | 1 VU · 1 min | Validar script y endpoints | Cada PR y push (bloqueante) |
 | PERF-02 | Load | Rampa a 20 VUs, meseta, descenso (~6 min) | Carga esperada y estabilidad | Push a `main` y programado |
 | PERF-03 | Stress | Escalones 10 → 20 → 40 → 60 VUs (~9 min) | Identificar el punto de degradación | Manual |
-| PERF-04 | Spike | 5 VUs → pico de 40 VUs → 5 VUs (~4 min) | Reacción y recuperación ante picos | Manual |
+| PERF-04 | Spike | 5 VUs → pico de 40 VUs → 5 VUs (~3,5 min) | Reacción y recuperación ante picos | Manual |
+| PERF-05 | Breakpoint (exploratorio) | Tasa de llegada 10 → 300 iteraciones/s sin think time (6 min), corte automático al incumplir objetivos | Encontrar el límite real cuando el stress por VUs no degrada el sistema | Manual |
 
 **Medición por salto (mitiga R-09):** en load y stress, además del flujo a través del gateway, se miden con *tags* las mismas operaciones directamente contra Booking (:4002) e Inventory (:4001). La diferencia de latencias permite atribuir una degradación al gateway, a Booking o a Inventory sin depender de instrumentación interna de los servicios.
+
+**Resultados:** ver el [informe de rendimiento](informe-k6.md). Los cuatro escenarios obligatorios cumplen los thresholds; el cuello de botella identificado es el gateway (saturación de CPU desde ≈ 200–250 req/s en PERF-05).
 
 **Supuestos de carga:** los valores de VUs son una referencia académica y se ajustan a la capacidad del equipo. k6 y la aplicación comparten la misma máquina, lo que limita los resultados; las especificaciones del equipo de ejecución se declaran en el informe de rendimiento.
 
@@ -453,7 +456,7 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 | R-06 XSS almacenado | 18 · Crítica | — | — | UI-07 | — | QG-4 | Alta |
 | R-04 Estado inconsistente | 12 · Alta | IT-06 | — | — | — | QG-2 | Alta |
 | R-09 Falta de observabilidad | 12 · Alta | — | — | — | PERF-02, PERF-03 (medición por salto) | QG-6 | Media |
-| R-07 Degradación bajo carga | 12 · Alta | — | — | — | PERF-01…PERF-04 | QG-5, QG-6 | Media |
+| R-07 Degradación bajo carga | 12 · Alta | — | — | — | PERF-01…PERF-05 | QG-5, QG-6 | Media |
 | R-03 Doble reserva | 9 · Media | IT-01, IT-02, IT-07, IT-10 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
 | R-05 Validación inconsistente | 6 · Media | IT-04 | — | UI-04 | — | QG-2, QG-4 | Media |
 | R-08 Enrutamiento del gateway | 4 · Baja | IT-09 | — | — | — | QG-2 | Baja |
@@ -472,7 +475,7 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 | Integración | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
 | Contrato | 6 contratos (consumidor) + verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
 | UI | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
-| Rendimiento (smoke/load/stress/spike) | | | | |
+| Rendimiento (smoke/load/stress/spike + breakpoint) | 5 escenarios | 5 (todos los thresholds cumplidos; 0 % errores en > 130 000 solicitudes) | 0 | [`informe-k6.md`](informe-k6.md), `performance/results/` |
 
 ### 12.2 Defectos identificados
 
