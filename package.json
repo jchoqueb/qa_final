@@ -8,10 +8,32 @@
     "start": "node src/dev.js",
     "start:gateway": "node src/gateway.js",
     "start:inventory": "node src/inventory.js",
-    "start:booking": "node src/booking.js"
+    "start:booking": "node src/booking.js",
+    "validate": "eslint .",
+    "test:integration": "jest --selectProjects integration",
+    "test:contract:consumer": "jest --selectProjects contract-consumer",
+    "test:contract:provider": "jest --selectProjects contract-provider",
+    "test:contract": "npm run test:contract:consumer && npm run test:contract:provider",
+    "test:ui": "playwright test",
+    "test": "npm run test:integration && npm run test:contract && npm run test:ui",
+    "perf:smoke": "k6 run performance/scenarios/smoke.js",
+    "perf:load": "k6 run performance/scenarios/load.js",
+    "perf:stress": "k6 run performance/scenarios/stress.js",
+    "perf:spike": "k6 run performance/scenarios/spike.js"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@pact-foundation/pact": "^17.1.4",
+    "@playwright/test": "^1.65.2",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "jest-junit": "^17.0.0"
   }
 }
