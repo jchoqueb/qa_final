@@ -2,7 +2,7 @@
 
 Defectos identificados durante la ejecución de la estrategia de pruebas. Cada defecto está asociado a un riesgo (ver [Test Strategy §4](test-strategy.md#4-análisis-de-riesgos)) y a una prueba automatizada que lo reproduce.
 
-**Convención:** las pruebas que documentan un defecto abierto usan `test.failing` (Jest). Describen el comportamiento **correcto**; Jest las reporta como aprobadas mientras el defecto exista y **fallarán cuando se corrija**, indicando que deben convertirse en pruebas normales. Así el defecto queda documentado de forma ejecutable sin bloquear el pipeline por un problema ya conocido y priorizado.
+**Convención:** las pruebas que documentan un defecto abierto usan `test.failing` (Jest) o `test.fail` (Playwright). Describen el comportamiento **correcto**; Jest las reporta como aprobadas mientras el defecto exista y **fallarán cuando se corrija**, indicando que deben convertirse en pruebas normales. Así el defecto queda documentado de forma ejecutable sin bloquear el pipeline por un problema ya conocido y priorizado.
 
 **Severidad:** Crítica (bloquea el negocio o compromete la seguridad) · Alta (pérdida de datos o funcionalidad principal afectada en ciertas condiciones) · Media (comportamiento incorrecto con alternativa) · Baja (impacto menor o cosmético).
 
@@ -14,7 +14,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 | DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | R-01 | IT-08 | Abierto |
 | DEF-03 | Habitación bloqueada sin reserva tras un fallo posterior al bloqueo | Alta | R-04 | IT-06 | Abierto |
 | DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | R-05 | IT-04 | Abierto |
-| DEF-05 | Posible XSS almacenado en el listado de reservas | _Por confirmar_ | R-06 | UI-07 | Pendiente de prueba UI |
+| DEF-05 | XSS almacenado en el listado de reservas | **Crítica** | R-06 | UI-07 | Abierto |
 
 ---
 
@@ -109,6 +109,24 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 
 ---
 
-## DEF-05 – Posible XSS almacenado en el listado de reservas
+## DEF-05 – XSS almacenado en el listado de reservas
 
-_Pendiente de confirmación mediante la prueba UI-07 (Paso 4)._
+| Campo | Valor |
+|---|---|
+| Severidad | Crítica |
+| Componente | Frontend (`public/app.js`, función `loadBookings`) |
+| Prueba | `tests/ui/reserva360.spec.js` → `[DEF-05] un nombre con HTML/JS se muestra como texto y no se ejecuta` (`test.fail`) |
+
+**Pasos para reproducir**
+1. `npm run start:test` y abrir la aplicación.
+2. Crear una reserva con el nombre `<img src="x" onerror="window.__xss = true">`.
+3. Observar el listado de reservas y evaluar `window.__xss` en la consola del navegador.
+
+**Resultado esperado:** el nombre se muestra como texto literal y no se ejecuta código.
+**Resultado obtenido:** el listado contiene un elemento `<img>` real y su manejador `onerror` **se ejecuta** (`window.__xss === true`, verificado con Playwright).
+
+**Causa:** `loadBookings` construye las filas con `innerHTML` interpolando `customerName` sin escapar. La API acepta cualquier texto como nombre.
+
+**Impacto:** cualquier visitante anónimo puede almacenar JavaScript que se ejecuta en el navegador de **todas** las personas que abren la aplicación (robo de sesión, modificación de la página, redirecciones). El formulario no requiere autenticación.
+
+**Corrección sugerida:** construir las filas con `textContent` / `document.createElement` (o escapar el contenido) y, como defensa adicional, una política Content-Security-Policy que bloquee manejadores inline.

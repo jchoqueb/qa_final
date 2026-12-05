@@ -204,7 +204,7 @@ La distribución sigue el principio de la pirámide de pruebas: más verificacio
 ```mermaid
 flowchart TB
     P["Rendimiento (k6) · 4 escenarios<br/>¿Responde dentro de objetivo bajo carga?"]
-    U["UI (Playwright) · 7 escenarios<br/>¿El usuario completa los flujos críticos?"]
+    U["UI (Playwright) · 7 escenarios / 12 casos<br/>¿El usuario completa los flujos críticos?"]
     C["Contrato (Pact) · 6 interacciones<br/>¿Las interfaces entre servicios son compatibles?"]
     I["Integración (Jest) · 10 escenarios / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
     S["Análisis estático (ESLint)"]
@@ -242,7 +242,8 @@ flowchart TB
 **Qué no se prueba aquí:** la lógica de negocio ni el flujo completo; solo la compatibilidad de la interfaz.
 
 **Herramienta:** Pact (contratos dirigidos por el consumidor).
-- **Consumidor:** Booking se ejecuta apuntando al mock server de Pact; las interacciones generan el archivo de contrato (pact).
+- **Consumidor:** se ejercita el cliente HTTP real de Booking (`src/inventory-client.js`) contra el mock server de Pact; si el cliente no realiza exactamente la solicitud declarada, la prueba falla. Las 6 interacciones generan el contrato `pacts/BookingAPI-InventoryAPI.json` (Pact Specification v3).
+- **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (40/40 antes y después, incluidos los 4 defectos conocidos).
 - **Proveedor:** el pact se verifica contra Inventory real. Los *provider states* se preparan con el hook `POST /__test/reset`.
 - Se usan **matchers de tipo y formato** (`like`, `boolean`, `regex` para fechas ISO-8601), de modo que el contrato valida estructura y tipos sin acoplarse a valores concretos.
 
@@ -255,7 +256,16 @@ flowchart TB
 | CT-05 | R103 no disponible | `POST /rooms/R103/reserve` | 409 `{error:{code:"ROOM_UNAVAILABLE", message}}` |
 | CT-06 | R999 no existe | `POST /rooms/R999/reserve` | 404 `{error:{code, message}}` – estructura de error estable |
 
-**Validación del gate:** se demostrará con una rama que introduce un cambio incompatible en el proveedor (p. ej. renombrar `available`) y cuya verificación falla en el pipeline.
+**Validación del gate (ejecutada localmente):** se introdujeron cambios incompatibles, uno a la vez, y todos fueron detectados:
+
+| Cambio introducido | Lado | Resultado |
+|---|---|---|
+| Renombrar `available` → `isAvailable` | Proveedor | Verificación fallida (CT-01, CT-02) |
+| `checkedAt` como número en lugar de fecha ISO-8601 | Proveedor | Verificación fallida: `$.checkedAt` no cumple el formato |
+| Responder 400 en lugar de 409 al reservar no disponible | Proveedor | Verificación fallida (CT-05) |
+| Cliente invoca la reserva con `PUT` en lugar de `POST` | Consumidor | CT-04, CT-05 y CT-06 fallidos |
+
+La misma demostración se repetirá en el pipeline mediante un pull request con un cambio incompatible.
 
 ### 5.3 Interfaz de usuario
 
@@ -274,10 +284,10 @@ flowchart TB
 | UI-01 | Carga inicial | Estado "Servicios operativos"; 3 habitaciones; R101 y R102 marcadas como disponibles | R-01 |
 | UI-02 | Habitación no disponible | R103 muestra "No disponible" y **no figura** entre las opciones seleccionables | R-03 |
 | UI-03 | Reserva válida | Mensaje "Reserva B0001 confirmada correctamente." | R-03 |
-| UI-04 | Validación de datos inválidos o incompletos | Campos vacíos bloqueados por el formulario; un nombre de solo espacios muestra el mensaje de validación devuelto por la API | R-05 |
-| UI-05 | Estado tras reservar | La habitación desaparece de las opciones, su tarjeta cambia a "No disponible" y la reserva aparece en el listado | R-03 |
-| UI-06 | Servicio no disponible | La interfaz informa "Servicio no disponible" sin quedar en un estado inconsistente | R-01 |
-| UI-07 | Nombre con contenido HTML/JS | El nombre se muestra como texto y no se ejecuta código | R-06 |
+| UI-04 | Validación de datos inválidos o incompletos (4 casos) | Nombre vacío, sin habitación y noches = 31 bloqueados por el formulario sin enviar la solicitud; un nombre de solo espacios supera el formulario y se muestra el mensaje de validación de la API | R-05 |
+| UI-05 | Estado tras reservar (2 casos) | La habitación desaparece de las opciones, su tarjeta cambia a "No disponible" y la reserva aparece en el listado; el estado persiste al recargar | R-03 |
+| UI-06 | Servicio no disponible (2 casos, simulado con `page.route`) | Al cargar: "Servicio no disponible" y el mensaje del gateway. Al reservar: se informa el error, no se registra la reserva y la habitación sigue seleccionable | R-01 |
+| UI-07 | Nombre con contenido HTML/JS | El nombre se muestra como texto y no se ejecuta código. Documenta DEF-05 con `test.fail` | R-06 |
 
 ### 5.4 Rendimiento
 
@@ -460,8 +470,8 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 | Suite | Total | Aprobadas | Fallidas | Evidencia |
 |---|---|---|---|---|
 | Integración | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
-| Contrato | | | | |
-| UI | | | | |
+| Contrato | 6 contratos (consumidor) + verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
+| UI | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
 | Rendimiento (smoke/load/stress/spike) | | | | |
 
 ### 12.2 Defectos identificados
@@ -471,8 +481,8 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 | DEF-01 | `GET /api/inventory` (ruta raíz del gateway) responde 404; las subrutas funcionan. El gateway intenta reasignar `req.path`, que es de solo lectura | Baja | Confirmado | IT-09 |
 | DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | Confirmado | IT-08 |
 | DEF-03 | Habitación bloqueada sin reserva registrada ante un fallo posterior al bloqueo | Alta | Confirmado | IT-06 |
-| DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | Confirmado (API); UI pendiente | IT-04, UI-04 |
-| DEF-05 | Posible XSS almacenado en el listado de reservas | _Por confirmar_ | Hipótesis del análisis de código | UI-07 |
+| DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | Confirmado | IT-04, UI-04 |
+| DEF-05 | XSS almacenado en el listado de reservas: el código inyectado se ejecuta | Crítica | Confirmado | UI-07 |
 
 El detalle de cada defecto (pasos para reproducir, resultado esperado y obtenido, evidencia) se registra en [`defectos.md`](defectos.md).
 

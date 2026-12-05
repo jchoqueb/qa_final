@@ -20,6 +20,11 @@ module.exports = [
     }
   },
   {
+    // Pruebas UI: el código dentro de page.evaluate() se ejecuta en el navegador
+    files: ["tests/ui/**/*.js"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } }
+  },
+  {
     // Frontend (navegador)
     files: ["public/**/*.js"],
     languageOptions: { sourceType: "script", globals: globals.browser }
