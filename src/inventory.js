@@ -20,7 +20,7 @@ app.get("/rooms/:id", (req, res) => {
 app.get("/rooms/:id/availability", (req, res) => {
   const room = rooms.find(r => r.id === req.params.id);
   if (!room) return res.status(404).json({ error: { code: "ROOM_NOT_FOUND", message: "Habitación no encontrada" } });
-  res.json({ roomId: room.id, available: room.available, checkedAt: new Date().toISOString() });
+  res.json({ roomId: room.id, isAvailable: room.available, checkedAt: new Date().toISOString() });
 });
 app.post("/rooms/:id/reserve", (req, res) => {
   const room = rooms.find(r => r.id === req.params.id);
