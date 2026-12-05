@@ -6,6 +6,7 @@
   "main": "src/dev.js",
   "scripts": {
     "start": "node src/dev.js",
+    "start:test": "node src/dev.js --test-mode",
     "start:gateway": "node src/gateway.js",
     "start:inventory": "node src/inventory.js",
     "start:booking": "node src/booking.js",

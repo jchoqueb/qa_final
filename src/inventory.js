@@ -8,6 +8,8 @@ const rooms = [
   { id: "R103", name: "Habitación Familiar", type: "Familiar", pricePerNight: 150, capacity: 4, available: false }
 ];
 
+require("./test-hooks").registerInventoryTestHooks(app, rooms);
+
 app.get("/health", (_req, res) => res.json({ service: "inventory-api", status: "UP" }));
 app.get("/rooms", (_req, res) => res.json({ data: rooms }));
 app.get("/rooms/:id", (req, res) => {

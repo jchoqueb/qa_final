@@ -6,6 +6,8 @@ const INVENTORY_URL = process.env.INVENTORY_URL || "http://localhost:4001";
 const bookings = [];
 let nextId = 1;
 
+require("./test-hooks").registerBookingTestHooks(app, bookings, () => { nextId = 1; });
+
 app.get("/health", (_req, res) => res.json({ service: "booking-api", status: "UP" }));
 app.get("/bookings", (_req, res) => res.json({ data: bookings }));
 app.post("/bookings", async (req, res) => {
