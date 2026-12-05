@@ -6,7 +6,7 @@
 | Módulo | QA Automation y Estrategias de Testing Modernas – Proyecto final (Semana 8) |
 | Versión del documento | 1.0 (borrador inicial; la sección 12 se completa con los resultados) |
 | Repositorio | https://github.com/jchoqueb/qa_final |
-| Equipo | _[Completar con nombres de integrantes]_ |
+| Equipo | _Juan Choque Baldiviezo_ |
 
 ---
 
@@ -115,35 +115,85 @@ Los datos se mantienen **en memoria** y se restablecen al reiniciar los procesos
 
 ## 4. Análisis de riesgos
 
-### 4.1 Escala
+Esta sección analiza **riesgos del producto** (Reserva360). Los riesgos del propio proyecto de pruebas se tratan por separado en la sección 13, siguiendo la distinción entre riesgo de producto y riesgo de proyecto.
 
-- **Probabilidad (P):** 1 = baja · 2 = media · 3 = alta
-- **Impacto (I):** 1 = menor · 2 = moderado (funcionalidad degradada) · 3 = severo (pérdida de reservas, datos inconsistentes, servicio caído o vulnerabilidad)
-- **Exposición = P × I** → 7–9 **Crítica** · 5–6 **Alta** · 3–4 **Media** · 1–2 **Baja**
+### 4.1 Método y escala
 
-### 4.2 Riesgos priorizados
+Se utiliza un análisis inspirado en FMEA: **RPN (Risk Priority Number) = Probabilidad × Impacto × Detectabilidad**, cada factor puntuado de 1 a 3.
 
-| ID | Riesgo | Evidencia en el código | P | I | Exp. | Prioridad | Mitigación |
-|---|---|---|---|---|---|---|---|
-| R-01 | **Inventory lento o caído bloquea o rompe la creación de reservas** | Booking invoca Inventory con `fetch` **sin timeout**; un proveedor lento deja la solicitud colgada indefinidamente | 3 | 3 | 9 | Crítica | IT-05, IT-08, UI-06, PERF-03 |
-| R-02 | **Ruptura de contrato entre Booking e Inventory** | Booking depende de `available` (boolean) y reenvía el cuerpo de error de Inventory sin transformarlo | 2 | 3 | 6 | Alta | CT-01…CT-06 en pipeline (QG-3) |
-| R-03 | **Doble reserva de una misma habitación** por solicitudes concurrentes | El flujo consulta disponibilidad y luego reserva en dos llamadas separadas (ventana check-then-act) | 2 | 3 | 6 | Alta | IT-07, PERF-02/03 (sin 201 duplicados) |
-| R-04 | **Estado inconsistente entre servicios**: habitación bloqueada en Inventory sin reserva registrada en Booking | Si `/reserve` responde con éxito pero su cuerpo no puede procesarse, Booking responde 503 y no revierte el bloqueo | 2 | 3 | 6 | Alta | IT-06 |
-| R-05 | **Validaciones inconsistentes entre UI y API** | La UI exige `minlength=2`; la API acepta 1 carácter. Un nombre de solo espacios supera la validación HTML pero la API lo rechaza | 3 | 2 | 6 | Alta | IT-04, UI-04 |
-| R-06 | **XSS almacenado** en el listado de reservas | `public/app.js` inserta `customerName` con `innerHTML` sin escapar | 2 | 3 | 6 | Alta | UI-07 |
-| R-07 | **Degradación del rendimiento bajo carga** | Cada reserva implica 2 llamadas HTTP encadenadas más el salto del gateway | 2 | 2 | 4 | Media | PERF-01…PERF-04 (QG-5, QG-6) |
-| R-08 | **Pruebas no deterministas** por estado compartido en memoria | Solo 2 habitaciones disponibles; cada reserva altera el estado global | 3 | 2 | 6 | Alta | Hooks `TEST_MODE` (reset/seed), ejecución serial |
-| R-09 | **Enrutamiento incorrecto del gateway** | El gateway intenta reasignar `req.path`, propiedad de solo lectura en Express | 2 | 1 | 2 | Baja | IT-09 |
+| Valor | Probabilidad (P) | Impacto (I) | Detectabilidad (D) |
+|---|---|---|---|
+| **3** | El defecto es visible en el código y se manifiesta con **uso normal** | **Severo:** pérdida o corrupción de reservas, servicio caído o vulnerabilidad de seguridad | **Difícil:** sin pruebas automatizadas se descubriría en producción o pasaría inadvertido |
+| **2** | El código lo permite, pero requiere una **condición específica** (concurrencia, fallo de red, cambio futuro, entrada maliciosa) | **Moderado:** funcionalidad degradada o confusa, sin pérdida de datos | **Media:** se detecta con cierto esfuerzo o bajo condiciones particulares |
+| **1** | Existen mecanismos que lo previenen; solo ocurriría en casos excepcionales | **Menor:** molestia o defecto estético con alternativa sencilla | **Fácil:** cualquier persona lo nota al usar la aplicación |
 
-### 4.3 Mapa de calor
+**Rangos de prioridad (RPN 1–27):** 18–27 **Crítica** · 12–17 **Alta** · 6–11 **Media** · 1–5 **Baja**.
+
+**Regla de desempate:** a igual RPN se prioriza el mayor impacto y, luego, la mayor probabilidad.
+
+**¿Por qué incluir detectabilidad?** Con P × I varios riesgos quedaban empatados. La detectabilidad discrimina los riesgos que **solo una prueba automatizada puede revelar** a tiempo (p. ej. una ruptura de contrato o un XSS) de los que cualquier usuario notaría de inmediato, y justifica directamente la inversión en automatización.
+
+### 4.2 Evaluación de riesgos (ordenados por RPN)
+
+| ID | Riesgo | Tipo | Evidencia en el código | P | I | D | RPN | Prioridad |
+|---|---|---|---|---|---|---|---|---|
+| R-01 | **Inventory lento o caído bloquea o rompe la creación de reservas** | Técnico (resiliencia) | Booking invoca Inventory con `fetch` **sin timeout**; un proveedor lento deja la solicitud colgada indefinidamente | 3 | 3 | 3 | **27** | **Crítica** |
+| R-02 | **Ruptura de contrato entre Booking e Inventory** | Técnico (integración) | Booking depende de `available` (boolean) y reenvía el cuerpo de error de Inventory sin transformarlo | 2 | 3 | 3 | **18** | **Crítica** |
+| R-06 | **XSS almacenado** en el listado de reservas | Seguridad | `public/app.js` inserta `customerName` con `innerHTML` sin escapar | 2 | 3 | 3 | **18** | **Crítica** |
+| R-04 | **Estado inconsistente entre servicios**: habitación bloqueada en Inventory sin reserva en Booking | Funcional (integridad de datos) | Si la comunicación falla después de que `/reserve` bloqueó la habitación, Booking responde 503 y no revierte el bloqueo | 2 | 3 | 2 | **12** | Alta |
+| R-09 | **Falta de observabilidad** para diagnosticar degradaciones | Técnico / Rendimiento | Los servicios no emiten logs estructurados ni métricas; no es posible atribuir la latencia a un salto concreto | 3 | 2 | 2 | **12** | Alta |
+| R-07 | **Degradación del rendimiento bajo carga** | Rendimiento | Cada reserva implica dos llamadas HTTP encadenadas más el salto del gateway | 2 | 2 | 3 | **12** | Alta |
+| R-03 | **Doble reserva de una misma habitación** por solicitudes concurrentes | Funcional | Booking consulta y luego reserva en dos llamadas (ventana *check-then-act*), pero Inventory revalida de forma atómica en `/reserve` | 1 | 3 | 3 | **9** | Media |
+| R-05 | **Validaciones inconsistentes entre UI y API** | Funcional | La UI exige `minlength=2`; la API acepta 1 carácter. Un nombre de solo espacios supera la validación HTML pero la API lo rechaza | 3 | 2 | 1 | **6** | Media |
+| R-08 | **Enrutamiento incorrecto del gateway** | Técnico | El gateway intenta reasignar `req.path`, propiedad de solo lectura en Express | 2 | 1 | 2 | **4** | Baja |
+
+**Cobertura por tipo:** funcional (R-03, R-04, R-05) · técnico (R-01, R-02, R-08, R-09) · rendimiento (R-07, R-09) · seguridad (R-06).
+
+### 4.3 Justificación de la puntuación
+
+| ID | P | I | D |
+|---|---|---|---|
+| R-01 | 3: no requiere un error; basta la latencia normal de un sistema distribuido | 3: no se puede reservar y las solicitudes colgadas consumen recursos de Booking | 3: en local Inventory responde rápido; el problema solo aparece ante un proveedor lento |
+| R-02 | 2: depende de un cambio futuro en Inventory | 3: si cambia `available`, `!availability.available` es siempre verdadero y **se rechazan todas las reservas** | 3: cada servicio funciona aislado; la incompatibilidad aparece al integrarse en producción |
+| R-06 | 2: requiere una entrada maliciosa (el formulario es anónimo, lo que acerca P a 3) | 3: el código inyectado se ejecuta en el navegador de todos los que ven el listado | 3: invisible con uso normal |
+| R-04 | 2: requiere un fallo de comunicación posterior al bloqueo; poco frecuente, pero propio de sistemas distribuidos | 3: la habitación queda bloqueada sin reserva asociada; nadie puede reservarla | 2: es visible ("No disponible" sin reserva en el listado), pero solo para quien compare ambos datos |
+| R-09 | 3: la ausencia es un hecho, no una posibilidad | 2: no afecta a los datos, pero impide diagnosticar y prolonga los incidentes | 2: la carencia se descubre durante el primer incidente de rendimiento |
+| R-07 | 2: Node.js gestiona bien la concurrencia de E/S; la degradación es posible, no segura | 2: los datos siguen siendo correctos; el sistema se vuelve lento | 3: las pruebas funcionales no lo revelan; solo aparece bajo carga |
+| R-03 | 1: la revalidación atómica de Inventory (sin `await` entre la comprobación y el bloqueo) previene la doble reserva | 3: dos clientes con la misma habitación confirmada | 3: la concurrencia no se reproduce manualmente |
+| R-05 | 3: se reproduce siempre con un nombre de una letra o de solo espacios | 2: experiencia confusa, sin pérdida de datos | 1: cualquier usuario lo nota en el formulario |
+| R-08 | 2: el defecto existe, pero afecta a una ruta que la UI no utiliza | 1: las rutas reales funcionan | 2: solo se descubre al invocar la ruta raíz |
+
+**Revisión de R-03:** el análisis inicial asignó P = 2 por la ventana *check-then-act* de Booking. Al revisar Inventory se verificó que `/reserve` revalida y bloquea en una única operación síncrona, por lo que la probabilidad se redujo a 1. IT-07 se mantiene como **prueba de regresión**: si el bloqueo pasara a ser asíncrono (p. ej. con una base de datos), la protección podría perderse.
+
+**Sensibilidad del análisis:** la puntuación es juicio experto respaldado por evidencia en el código. El caso más sensible es R-06: con P = 3 su RPN sería 27; la prioridad (Crítica) no cambia.
+
+### 4.4 Mitigación y riesgo residual
+
+Las pruebas **detectan** los riesgos; no los eliminan. El riesgo residual indica la exposición que permanece tras aplicar la mitigación propuesta en este proyecto.
+
+| ID | Prioridad inicial | Pruebas que lo mitigan | Gate | Riesgo residual | Recomendación para reducirlo |
+|---|---|---|---|---|---|
+| R-01 | Crítica | IT-05, IT-08, UI-06, PERF-03 | QG-2, QG-4 | **Crítica** mientras no se corrija el código | Timeout en las llamadas a Inventory (`AbortSignal.timeout`) y circuit breaker |
+| R-02 | Crítica | CT-01…CT-06 | QG-3 | **Baja**: el gate impide integrar un cambio incompatible | Publicar contratos en un Pact Broker y usar `can-i-deploy` antes del despliegue |
+| R-06 | Crítica | UI-07 | QG-4 | **Alta** mientras no se corrija el código | Renderizar datos de usuario con `textContent` o escapado; política CSP |
+| R-04 | Alta | IT-06 | QG-2 | **Alta** mientras no se corrija el código | Compensación (liberar la habitación si falla el registro) u operación idempotente |
+| R-09 | Alta | Medición por salto en k6 (gateway frente a servicios directos) en PERF-02 y PERF-03 | — | **Media**: la medición externa permite aislar el salto lento | Logs estructurados con `requestId` y endpoint de métricas por servicio |
+| R-07 | Alta | PERF-01…PERF-04 | QG-5, QG-6 | **Media**: los thresholds detectan regresiones de rendimiento antes de integrar | Reutilizar conexiones (keep-alive) y reducir saltos HTTP en el flujo de reserva |
+| R-03 | Media | IT-01, IT-02, IT-07, UI-02, UI-03, UI-05 | QG-2, QG-4 | **Baja**: prevenido por diseño y protegido por regresión | Mantener la operación de bloqueo atómica ante cambios de persistencia |
+| R-05 | Media | IT-04, UI-04 | QG-2, QG-4 | **Media** mientras no se unifiquen las reglas | Aplicar la misma regla en UI y API (longitud mínima y `trim`) |
+| R-08 | Baja | IT-09 | QG-2 | **Baja** | Reescribir la ruta mediante `req.url` en lugar de `req.path` |
+
+### 4.5 Mapa de calor (Probabilidad × Impacto)
 
 | | Impacto 1 | Impacto 2 | Impacto 3 |
 |---|---|---|---|
-| **P = 3** | | R-05, R-08 | **R-01** |
-| **P = 2** | R-09 | R-07 | R-02, R-03, R-04, R-06 |
-| **P = 1** | | | |
+| **P = 3** | | R-05, R-09 | **R-01** |
+| **P = 2** | R-08 | R-07 | **R-02**, **R-06**, R-04 |
+| **P = 1** | | | R-03 |
 
-La prioridad determina el orden de implementación y la profundidad de las pruebas: los riesgos Crítico y Altos tienen cobertura en al menos un nivel bloqueante del pipeline.
+La detectabilidad no se representa en el mapa; es el factor que eleva R-02, R-06 y R-07 respecto de riesgos con igual P × I.
+
+La prioridad determina el orden de implementación y la profundidad de las pruebas: los riesgos Críticos y Altos tienen cobertura en al menos un nivel del pipeline, y los Críticos en un gate bloqueante.
 
 ---
 
@@ -182,7 +232,7 @@ flowchart TB
 | IT-06 | Inventory responde a `/reserve` con un cuerpo no procesable | Respuesta distinta de 201; se verifica si la habitación queda bloqueada sin reserva (consistencia) | R-04 |
 | IT-07 | Dos solicitudes concurrentes sobre la misma habitación | Exactamente una 201 y una 409; una sola reserva registrada | R-03 |
 | IT-08 | Inventory responde con latencia elevada | Booking debería responder de forma controlada dentro de un tiempo acotado | R-01 |
-| IT-09 | Rutas del gateway hacia ambos servicios | Las rutas documentadas responden con el código del servicio destino | R-09 |
+| IT-09 | Rutas del gateway hacia ambos servicios | Las rutas documentadas responden con el código del servicio destino | R-08 |
 
 ### 5.2 Contrato
 
@@ -241,6 +291,8 @@ flowchart TB
 | PERF-03 | Stress | Escalones 10 → 20 → 40 → 60 VUs (~9 min) | Identificar el punto de degradación | Manual |
 | PERF-04 | Spike | 5 VUs → pico de 40 VUs → 5 VUs (~4 min) | Reacción y recuperación ante picos | Manual |
 
+**Medición por salto (mitiga R-09):** en load y stress, además del flujo a través del gateway, se miden con *tags* las mismas operaciones directamente contra Booking (:4002) e Inventory (:4001). La diferencia de latencias permite atribuir una degradación al gateway, a Booking o a Inventory sin depender de instrumentación interna de los servicios.
+
 **Supuestos de carga:** los valores de VUs son una referencia académica y se ajustan a la capacidad del equipo. k6 y la aplicación comparten la misma máquina, lo que limita los resultados; las especificaciones del equipo de ejecución se declaran en el informe de rendimiento.
 
 **Clasificación de errores en el análisis:**
@@ -283,7 +335,7 @@ flowchart TB
 
 ### 8.1 Problema
 
-El estado vive en memoria y es compartido: solo existen dos habitaciones disponibles y cada reserva modifica el estado global. Sin control, las pruebas dependerían del orden de ejecución y el escenario de carga agotaría el inventario en dos iteraciones (riesgo R-08).
+El estado vive en memoria y es compartido: solo existen dos habitaciones disponibles y cada reserva modifica el estado global. Sin control, las pruebas dependerían del orden de ejecución y el escenario de carga agotaría el inventario en dos iteraciones (riesgo de proyecto RP-01, sección 13).
 
 ### 8.2 Solución: hooks de soporte habilitados con `TEST_MODE`
 
@@ -346,11 +398,11 @@ El estado vive en memoria y es compartido: solo existen dos habitaciones disponi
 | Gate | Condición de aprobación | Evento | Bloquea | Riesgos que protege |
 |---|---|---|---|---|
 | **QG-1** Validación | `npm ci` y `npm run validate` sin errores | PR, push a `main` | Sí | Base para todos |
-| **QG-2** Integración | 100 % de pruebas aprobadas | PR, push a `main` | Sí | R-01, R-03, R-04, R-05, R-09 |
+| **QG-2** Integración | 100 % de pruebas aprobadas | PR, push a `main` | Sí | R-01, R-03, R-04, R-05, R-08 |
 | **QG-3** Contrato | Pacts del consumidor generados y verificación del proveedor 100 % | PR, push a `main` | Sí | R-02 |
 | **QG-4** UI | 100 % de escenarios aprobados | PR, push a `main` | Sí | R-01, R-03, R-05, R-06 |
 | **QG-5** Smoke de rendimiento | `http_req_failed < 1 %` · `checks > 99 %` · p95 consulta < 800 ms · p95 reserva < 1500 ms | PR, push a `main` | Sí | R-07 |
-| **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | Sí (en `main`) | R-07 |
+| **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | Sí (en `main`) | R-07, R-09 |
 | **Deploy** | Depende de QG-1…QG-5 | Solo push a `main` | — | — |
 
 La protección de la rama `main` exigirá estos checks como obligatorios, de modo que un PR no pueda integrarse si alguno falla.
@@ -381,17 +433,20 @@ Estos umbrales son **objetivos de laboratorio**, no SLA productivos. Un incumpli
 
 ## 11. Matriz de trazabilidad
 
-| Riesgo | Prioridad | Integración | Contrato | UI | Rendimiento | Gate |
-|---|---|---|---|---|---|---|
-| R-01 Proveedor lento o caído | Crítica | IT-05, IT-08 | — | UI-06 | PERF-03 | QG-2, QG-4 |
-| R-02 Ruptura de contrato | Alta | IT-03 | CT-01…CT-06 | — | — | QG-3 |
-| R-03 Doble reserva | Alta | IT-01, IT-02, IT-07 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 |
-| R-04 Estado inconsistente | Alta | IT-06 | — | — | — | QG-2 |
-| R-05 Validación inconsistente | Alta | IT-04 | — | UI-04 | — | QG-2, QG-4 |
-| R-06 XSS almacenado | Alta | — | — | UI-07 | — | QG-4 |
-| R-07 Degradación bajo carga | Media | — | — | — | PERF-01…PERF-04 | QG-5, QG-6 |
-| R-08 Pruebas no deterministas | Alta | Reset en todas | Provider states | Reset en todas | Seed en `setup()` | Tasa de inestabilidad |
-| R-09 Enrutamiento del gateway | Baja | IT-09 | — | — | — | QG-2 |
+Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan en la sección 12.
+
+| Riesgo | RPN · Prioridad | Integración | Contrato | UI | Rendimiento | Gate | Residual |
+|---|---|---|---|---|---|---|---|
+| R-01 Proveedor lento o caído | 27 · Crítica | IT-05, IT-08 | — | UI-06 | PERF-03 | QG-2, QG-4 | Crítica |
+| R-02 Ruptura de contrato | 18 · Crítica | IT-03 | CT-01…CT-06 | — | — | QG-3 | Baja |
+| R-06 XSS almacenado | 18 · Crítica | — | — | UI-07 | — | QG-4 | Alta |
+| R-04 Estado inconsistente | 12 · Alta | IT-06 | — | — | — | QG-2 | Alta |
+| R-09 Falta de observabilidad | 12 · Alta | — | — | — | PERF-02, PERF-03 (medición por salto) | QG-6 | Media |
+| R-07 Degradación bajo carga | 12 · Alta | — | — | — | PERF-01…PERF-04 | QG-5, QG-6 | Media |
+| R-03 Doble reserva | 9 · Media | IT-01, IT-02, IT-07 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
+| R-05 Validación inconsistente | 6 · Media | IT-04 | — | UI-04 | — | QG-2, QG-4 | Media |
+| R-08 Enrutamiento del gateway | 4 · Baja | IT-09 | — | — | — | QG-2 | Baja |
+| RP-01 Pruebas no deterministas _(proyecto)_ | Alta | Reset en todas | Provider states | Reset en todas | Seed en `setup()` | Tasa de inestabilidad | Baja |
 
 ---
 
@@ -424,9 +479,12 @@ El detalle de cada defecto (pasos para reproducir, resultado esperado y obtenido
 
 ## 13. Riesgos del proyecto de pruebas
 
-| Riesgo | Mitigación |
-|---|---|
-| Puertos ocupados en la máquina local | Puerto del gateway configurable (`PORT`); verificación de salud como criterio de entrada |
-| Diferencias entre el ambiente local (Windows) y CI (Linux) | Dependencias fijadas con `npm ci`; el pipeline es la fuente de verdad para los Quality Gates |
-| Resultados de rendimiento afectados por el hardware local | Declarar especificaciones del equipo; comparar solo ejecuciones en las mismas condiciones |
-| Dependencias de desarrollo con vulnerabilidades moderadas reportadas por `npm audit` | Riesgo aceptado: afectan solo a herramientas de prueba (transitivas de Jest), no al código ejecutado en la aplicación; se revisará en cada actualización |
+Riesgos que afectan a la capacidad de probar, no al usuario final de Reserva360. Se evalúan con P × I, ya que la detectabilidad no aplica de la misma forma a riesgos de proceso. Rangos: 6–9 Alta · 3–4 Media · 1–2 Baja.
+
+| ID | Riesgo | P | I | Prioridad | Mitigación |
+|---|---|---|---|---|---|
+| RP-01 | **Pruebas no deterministas** por estado compartido en memoria: solo 2 habitaciones disponibles y cada reserva altera el estado global; sin control, los resultados dependen del orden de ejecución y la carga agota el inventario | 3 | 2 | Alta | Hooks `TEST_MODE` (reset/seed, sección 8), reset antes de cada prueba, ejecución serial; se mide con la tasa de pruebas inestables (sección 10.3) |
+| RP-02 | Puertos ocupados en la máquina local | 2 | 2 | Media | Puerto del gateway configurable (`PORT`); verificación de salud como criterio de entrada |
+| RP-03 | Diferencias entre el ambiente local (Windows) y CI (Linux) | 2 | 2 | Media | Dependencias fijadas con `npm ci`; el pipeline es la fuente de verdad para los Quality Gates |
+| RP-04 | Resultados de rendimiento afectados por el hardware local | 3 | 1 | Media | Declarar especificaciones del equipo; comparar solo ejecuciones en las mismas condiciones |
+| RP-05 | Dependencias de desarrollo con vulnerabilidades moderadas reportadas por `npm audit` | 1 | 1 | Baja | Riesgo aceptado: afectan solo a herramientas de prueba (transitivas de Jest), no al código ejecutado en la aplicación; se revisará en cada actualización |
