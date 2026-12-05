@@ -1,0 +1,67 @@
+# Pruebas de rendimiento extendidas de Reserva360.
+# - Load (QG-6): en cada push a main y todas las noches.
+# - Stress, Spike y Breakpoint: bajo demanda (Actions → Run workflow).
+# El smoke se ejecuta en cada pull request dentro de ci.yml.
+name: Reserva360 Performance
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * *" # 06:00 UTC (02:00 en Bolivia)
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "Escenario k6"
+        type: choice
+        options: [load, stress, spike, breakpoint]
+        default: load
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  k6:
+    name: "k6 · ${{ inputs.scenario || 'load' }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SCENARIO: ${{ inputs.scenario || 'load' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Instalar k6
+        uses: grafana/setup-k6-action@v1
+      - name: Iniciar Reserva360 en modo pruebas
+        run: |
+          npm run start:test > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3000/api/health && break
+            sleep 1
+          done
+      - name: Ejecutar escenario ${{ env.SCENARIO }}
+        run: npm run "perf:${SCENARIO}"
+      - name: Resumen
+        if: always()
+        run: |
+          if [ -f "performance/results/${SCENARIO}-summary.txt" ]; then
+            { echo "### k6 · ${SCENARIO}"; echo '```'; cat "performance/results/${SCENARIO}-summary.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-${{ env.SCENARIO }}
+          path: |
+            performance/results/${{ env.SCENARIO }}-*
+            app.log
+          if-no-files-found: ignore
+          retention-days: 30

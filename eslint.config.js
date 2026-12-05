@@ -9,7 +9,7 @@ module.exports = [
   js.configs.recommended,
   {
     // Servicios Node (CommonJS) y pruebas
-    files: ["src/**/*.js", "tests/**/*.js", "*.config.js"],
+    files: ["src/**/*.js", "tests/**/*.js", "scripts/**/*.js", "*.config.js"],
     languageOptions: {
       sourceType: "commonjs",
       globals: { ...globals.node, ...globals.jest }

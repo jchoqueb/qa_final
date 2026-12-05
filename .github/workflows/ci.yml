@@ -1,0 +1,237 @@
+# Pipeline CI/CD de Reserva360.
+# Flujo: validate → (integration ∥ contract-consumer → contract-provider) → ui
+#        → perf-smoke → quality-gate → deploy (opcional, solo push a main).
+# Cada job es un Quality Gate: si falla, los jobs dependientes se omiten y el
+# job "Quality Gate" (check obligatorio en la protección de main) falla.
+name: Reserva360 CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Un nuevo push a la misma rama/PR cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  validate:
+    name: "QG-1 · Validación"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Instalación reproducible (npm ci)
+        run: npm ci
+      - name: Análisis estático (ESLint)
+        run: npm run validate
+
+  integration:
+    name: "QG-2 · Integración"
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Pruebas de integración Booking ↔ Inventory
+        run: npm run test:integration
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-integration
+          path: artifacts/junit/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  contract-consumer:
+    name: "QG-3 · Contrato (consumidor)"
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generar contrato Booking → Inventory (Pact)
+        run: npm run test:contract:consumer
+      - name: Publicar contrato (pact)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pact-contract
+          path: pacts/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-contract-consumer
+          path: artifacts/junit/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  contract-provider:
+    name: "QG-3 · Contrato (proveedor)"
+    needs: contract-consumer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Descargar contrato generado por el consumidor
+        uses: actions/download-artifact@v4
+        with:
+          name: pact-contract
+          path: pacts/
+      - name: Verificar Inventory API contra el contrato
+        run: npm run test:contract:provider
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-contract-provider
+          path: artifacts/junit/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ui:
+    name: "QG-4 · UI E2E"
+    needs: [integration, contract-provider]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Instalar Chromium y dependencias del sistema
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas UI (Playwright)
+        run: npm run test:ui
+      - name: Publicar reporte Playwright y evidencias
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-ui
+          path: artifacts/junit/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  perf-smoke:
+    name: "QG-5 · Smoke de rendimiento"
+    needs: ui
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Instalar k6
+        uses: grafana/setup-k6-action@v1
+      - name: Iniciar Reserva360 en modo pruebas
+        run: |
+          npm run start:test > app.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:3000/api/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4001/health
+          curl -fsS http://127.0.0.1:4002/health
+      - name: Smoke k6 (los thresholds son el Quality Gate)
+        run: npm run perf:smoke
+      - name: Resumen del smoke
+        if: always()
+        run: |
+          if [ -f performance/results/smoke-summary.txt ]; then
+            { echo '### Smoke k6'; echo '```'; cat performance/results/smoke-summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publicar resultados k6 y log de la aplicación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-smoke
+          path: |
+            performance/results/smoke-*
+            app.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  quality-gate:
+    name: "Quality Gate"
+    needs: [validate, integration, contract-consumer, contract-provider, ui, perf-smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Descargar reportes de todas las suites
+        uses: actions/download-artifact@v4
+        with:
+          path: ci-artifacts/
+      - name: Evaluar Quality Gates y publicar resumen
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: node scripts/ci-summary.js ci-artifacts
+
+  deploy:
+    name: "Deploy (demo, opcional)"
+    needs: quality-gate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Solicitar despliegue al ambiente de demostración
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::notice title=Deploy omitido::No hay ambiente de demostración configurado (secreto RENDER_DEPLOY_HOOK)."
+            echo "### ⏭️ Deploy omitido: ambiente de demostración no configurado." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK"
+          echo "### 🚀 Despliegue solicitado al ambiente de demostración." >> "$GITHUB_STEP_SUMMARY"

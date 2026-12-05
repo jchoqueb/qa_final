@@ -416,10 +416,24 @@ El estado vive en memoria y es compartido: solo existen dos habitaciones disponi
 | **QG-3** Contrato | Pacts del consumidor generados y verificación del proveedor 100 % | PR, push a `main` | Sí | R-02 |
 | **QG-4** UI | 100 % de escenarios aprobados | PR, push a `main` | Sí | R-01, R-03, R-05, R-06 |
 | **QG-5** Smoke de rendimiento | `http_req_failed < 1 %` · `checks > 99 %` · p95 consulta < 800 ms · p95 reserva < 1500 ms | PR, push a `main` | Sí | R-07 |
-| **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | Sí (en `main`) | R-07, R-09 |
+| **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | No: alerta posterior a la integración (falla el workflow de rendimiento) | R-07, R-09 |
 | **Deploy** | Depende de QG-1…QG-5 | Solo push a `main` | — | — |
 
-La protección de la rama `main` exigirá estos checks como obligatorios, de modo que un PR no pueda integrarse si alguno falla.
+**Implementación:** QG-1 a QG-5 y el deploy están en [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); QG-6 y los escenarios bajo demanda (stress, spike, breakpoint) en [`.github/workflows/performance.yml`](../.github/workflows/performance.yml).
+
+```mermaid
+flowchart LR
+    V[QG-1 Validación] --> IT[QG-2 Integración]
+    V --> CC[QG-3 Contrato consumidor]
+    CC -->|pact| CP[QG-3 Contrato proveedor]
+    IT --> UI[QG-4 UI]
+    CP --> UI
+    UI --> PS[QG-5 Smoke k6]
+    PS --> QG{Quality Gate}
+    QG -->|solo push a main| D[Deploy opcional]
+```
+
+El job **Quality Gate** consolida el resultado de todos los controles y publica una tabla resumen en cada ejecución. La protección de la rama `main` lo exige como check obligatorio, de modo que un PR no puede integrarse si cualquier control falla. Integración y contrato se ejecutan en paralelo; UI espera a ambos y el smoke de rendimiento se ejecuta al final, porque medir el rendimiento de un sistema funcionalmente roto no aporta información.
 
 ### 10.2 Thresholds de rendimiento
 
