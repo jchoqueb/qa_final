@@ -4,7 +4,7 @@
 |---|---|
 | Proyecto | Reserva360 – Estrategia integral de aseguramiento de calidad |
 | Módulo | QA Automation y Estrategias de Testing Modernas – Proyecto final (Semana 8) |
-| Versión del documento | 1.0 (borrador inicial; la sección 12 se completa con los resultados) |
+| Versión del documento | 2.0 – versión final con resultados (sección 12) |
 | Repositorio | https://github.com/jchoqueb/qa_final |
 | Equipo | _Juan Choque Baldiviezo_ |
 
@@ -480,7 +480,7 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 ## 12. Resultados y defectos
 
-> _Esta sección se completa al finalizar la ejecución de las suites._
+Resultados de la ejecución final (2026-12-05), en local y en el pipeline de GitHub Actions.
 
 ### 12.1 Resumen de ejecución
 
@@ -502,6 +502,40 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 | DEF-05 | XSS almacenado en el listado de reservas: el código inyectado se ejecuta | Crítica | Confirmado | UI-07 |
 
 El detalle de cada defecto (pasos para reproducir, resultado esperado y obtenido, evidencia) se registra en [`defectos.md`](defectos.md).
+
+**Los cinco defectos estaban anticipados como hipótesis** en el análisis de riesgos inicial (R-01, R-04, R-05, R-06 y R-08) y fueron confirmados por pruebas automatizadas. Permanecen abiertos de forma deliberada: el objetivo del proyecto es evaluar la calidad, no desarrollar la aplicación. Cada uno queda protegido por una prueba `test.failing` / `test.fail` que avisará cuando se corrija.
+
+### 12.3 Validación de los Quality Gates en el pipeline
+
+Se verificó que cada gate bloquea efectivamente la entrega mediante pull requests de demostración con defectos intencionales, cerrados sin integrar:
+
+| Ejecución | Cambio introducido | Resultado del pipeline | Gate que bloqueó |
+|---|---|---|---|
+| Push a `main` | — | ✅ 8/8 jobs aprobados, 7 artifacts publicados | — |
+| [PR #1](https://github.com/jchoqueb/qa_final/pull/1) `demo/falla-integracion` | Booking acepta 31 noches | ❌ Integración falla (IT-04); UI, smoke y deploy omitidos | QG-2 |
+| [PR #3](https://github.com/jchoqueb/qa_final/pull/3) `demo/rompe-contrato` | Inventory renombra `available` → `isAvailable` | ❌ Verificación del proveedor falla ("missing key: available") y 6 pruebas de integración fallan | QG-3 (y QG-2) |
+| [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | +2 s al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
+
+El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las funcionalidades sean correctas. Ejecuciones: [GitHub Actions](https://github.com/jchoqueb/qa_final/actions). Capturas: [`evidencias/`](evidencias/).
+
+### 12.4 Evaluación de los criterios de salida (§9.2)
+
+| Criterio | Resultado |
+|---|---|
+| 100 % de pruebas de integración, contrato y UI aprobadas o con fallos documentados como defectos conocidos | ✅ 59 pruebas aprobadas (40 + 6 + 1 + 12); 5 defectos documentados con prueba ejecutable |
+| Thresholds del smoke de rendimiento cumplidos | ✅ 5/5 (local y CI) |
+| Riesgos Críticos y Altos con al menos una prueba ejecutada | ✅ 6/6 (y 9/9 del total de riesgos de producto) |
+| Ningún defecto crítico abierto sin análisis y decisión documentada | ✅ DEF-05 (crítico) analizado en `defectos.md`; decisión: abierto por estar fuera del alcance de desarrollo, **bloqueante para un despliegue productivo** |
+| Evidencias publicadas como artifacts | ✅ JUnit, pact, reporte Playwright, resultados k6 y log de la aplicación en cada ejecución |
+| Tasa de pruebas inestables | ✅ 0 % en las ejecuciones realizadas (cada suite se ejecutó varias veces en local y al menos dos veces en CI sin variaciones de resultado) |
+
+### 12.5 Conclusiones
+
+1. **La estrategia guiada por riesgos fue efectiva:** cada riesgo de producto tiene cobertura y los cinco defectos encontrados corresponden a riesgos identificados antes de escribir las pruebas.
+2. **Cada nivel aportó hallazgos que los otros no habrían detectado:** integración con stub (timeout, consistencia, y un mutante que solo IT-10 detectó), contrato (cambios de forma y formato del proveedor), UI (XSS) y rendimiento (gateway como cuello de botella).
+3. **El sistema cumple holgadamente los objetivos de rendimiento de laboratorio**, pero el gateway limita la capacidad y el listado sin paginación no escala con el inventario.
+4. **El pipeline bloquea la entrega ante fallos funcionales, de contrato y de rendimiento**, verificado con ejecuciones reales.
+5. **Recomendación de liberación:** no desplegar en un entorno productivo hasta corregir DEF-05 (crítico) y DEF-02/DEF-03 (altos).
 
 ---
 

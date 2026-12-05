@@ -1,79 +1,227 @@
-# Reserva360 – Aplicación base del proyecto final
+# Reserva360 – Estrategia integral de aseguramiento de calidad
 
-Aplicación académica funcional. El alumnado debe diseñar e implementar la estrategia y las suites de pruebas; no se incluyen pruebas automatizadas ni pipeline CI/CD.
+[![Reserva360 CI](https://github.com/jchoqueb/qa_final/actions/workflows/ci.yml/badge.svg)](https://github.com/jchoqueb/qa_final/actions/workflows/ci.yml)
+[![Reserva360 Performance](https://github.com/jchoqueb/qa_final/actions/workflows/performance.yml/badge.svg)](https://github.com/jchoqueb/qa_final/actions/workflows/performance.yml)
+
+Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. Sobre la aplicación Reserva360 (tres servicios Node.js) se diseñó y automatizó una estrategia de calidad con pruebas de **integración, contrato, UI y rendimiento**, integradas en un pipeline CI/CD con **Quality Gates** que bloquean la entrega.
+
+**Autor:** Juan Choque Baldiviezo
+
+---
+
+## Resultados en una mirada
+
+| Nivel | Herramienta | Pruebas | Resultado |
+|---|---|---|---|
+| Integración Booking ↔ Inventory | Jest | 40 (10 escenarios) | ✅ 40/40 |
+| Contrato consumidor/proveedor | Pact | 6 contratos + verificación del proveedor | ✅ 6/6 · ✅ proveedor |
+| UI end-to-end | Playwright | 12 (7 escenarios) | ✅ 12/12 |
+| Rendimiento | k6 | Smoke, Load, Stress, Spike + Breakpoint | ✅ todos los thresholds · 0 % errores en > 130 000 solicitudes |
+| Pipeline CI/CD | GitHub Actions | 6 Quality Gates | ✅ bloqueo verificado ante fallos funcionales, de contrato y de rendimiento |
+
+**5 defectos reales encontrados**, entre ellos un **XSS almacenado (crítico)** y la **falta de timeout entre servicios**. Detalle en [docs/defectos.md](docs/defectos.md).
+
+**Cuello de botella identificado:** el gateway (saturación de CPU desde ≈ 200–250 req/s; multiplica por ≈ 5 la latencia de una consulta). Detalle en [docs/informe-k6.md](docs/informe-k6.md).
+
+---
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [Test Strategy](docs/test-strategy.md) | Alcance, análisis de riesgos (FMEA), enfoque por nivel, herramientas, datos, criterios, Quality Gates, trazabilidad, resultados y conclusiones |
+| [Informe de rendimiento](docs/informe-k6.md) | Diseño de la carga, resultados, thresholds, cuellos de botella y recomendaciones |
+| [Registro de defectos](docs/defectos.md) | DEF-01 a DEF-05 con pasos, resultado esperado/obtenido, causa e impacto |
+| [Guion de la presentación](docs/presentacion.md) | Estructura de la demostración técnica y preguntas frecuentes |
+| [Evidencias](docs/evidencias/) | Capturas de las ejecuciones del pipeline |
+
+---
 
 ## Arquitectura
-- Frontend + Gateway: `http://localhost:3000`
-- Inventory API: `http://localhost:4001`
-- Booking API: `http://localhost:4002`
-- Booking API consume Inventory API para comprobar y reservar la habitación.
-- Gateway enruta las llamadas del navegador a los dos servicios.
+
+```mermaid
+flowchart LR
+    U[Navegador] -->|:3000| G[Gateway + Frontend]
+    G -->|/api/inventory/*| I[Inventory API :4001]
+    G -->|/api/bookings/*| B[Booking API :4002]
+    B -->|consulta y bloquea habitación| I
+```
+
+| Componente | Responsabilidad | Puerto |
+|---|---|---|
+| Frontend + Gateway (`src/gateway.js`, `public/`) | Interfaz web y enrutamiento | 3000 |
+| Inventory API (`src/inventory.js`) | Habitaciones, disponibilidad y bloqueo | 4001 |
+| Booking API (`src/booking.js`) | Validación y registro de reservas; consume Inventory | 4002 |
+
+Datos iniciales en memoria: **R101** y **R102** disponibles, **R103** no disponible. Se restablecen al reiniciar.
+
+---
 
 ## Requisitos
-- Node.js 20 o superior
-- npm
 
-## Ejecución
+- **Node.js 20 o superior** (CI usa Node.js 22)
+- **npm**
+- **k6** solo para las pruebas de rendimiento ([instalación](https://grafana.com/docs/k6/latest/set-up/install-k6/); en Windows: `winget install k6 --source winget`)
+
+## Instalación
+
 ```bash
-npm install
-npm start
+git clone https://github.com/jchoqueb/qa_final.git
+cd qa_final
+npm ci                                  # instalación reproducible desde package-lock.json
+npx playwright install chromium         # navegador para las pruebas UI
 ```
-Abrir http://localhost:3000
 
-El comando inicia los tres procesos. Detener con Ctrl+C.
+## Ejecutar la aplicación
 
-## Endpoints
+```bash
+npm start          # modo normal → http://localhost:3000
+npm run start:test # modo pruebas: habilita los hooks /__test/* (reset y seed de datos)
+```
 
-### Inventory API (puerto 4001)
+Para usar otro puerto en el gateway: `PORT=3100 npm start` (PowerShell: `$env:PORT="3100"; npm start`).
+
+---
+
+## Ejecutar las pruebas
+
+Las suites de integración, contrato y UI **levantan los servicios automáticamente** en puertos dedicados; no es necesario iniciar la aplicación antes.
+
+| Comando | Qué ejecuta | Duración aprox. |
+|---|---|---|
+| `npm run validate` | Análisis estático (ESLint) | 5 s |
+| `npm run test:integration` | 40 pruebas de integración | 10 s |
+| `npm run test:contract` | Pact: genera el contrato (consumidor) y lo verifica (proveedor) | 10 s |
+| `npm run test:ui` | 12 pruebas UI con Playwright | 25 s |
+| `npm test` | Integración + contrato + UI | 50 s |
+
+**Reportes generados:**
+- JUnit de cada suite: `artifacts/junit/*.xml`
+- Contrato Pact: `pacts/BookingAPI-InventoryAPI.json`
+- Reporte visual de Playwright: `npx playwright show-report`
+
+### Pruebas de rendimiento (k6)
+
+Requieren la aplicación en **modo pruebas** en otra terminal:
+
+```bash
+# Terminal 1
+npm run start:test
+
+# Terminal 2
+npm run perf:smoke        # 1 VU · 1 min
+npm run perf:load         # hasta 20 VUs · 6 min
+npm run perf:stress       # 10 → 60 VUs · 9 min
+npm run perf:spike        # pico a 40 VUs · 3,5 min
+npm run perf:breakpoint   # tasa creciente hasta ≈ 600 req/s · 6 min
+```
+
+Si el gateway no está en el puerto 3000: `k6 run -e BASE_URL=http://127.0.0.1:3100 performance/scenarios/smoke.js`.
+
+Cada escenario genera en `performance/results/` un resumen (`*-summary.txt`), los datos completos (`*-summary.json`) y un **dashboard con gráficas** (`*-report.html`, abrir en el navegador). Los resultados de la ejecución de referencia están versionados en esa carpeta.
+
+---
+
+## Pipeline CI/CD
+
+Definido en [.github/workflows/ci.yml](.github/workflows/ci.yml). Se ejecuta en cada **pull request hacia `main`** y en cada **push a `main`**.
+
+```mermaid
+flowchart LR
+    V[QG-1 Validación] --> IT[QG-2 Integración]
+    V --> CC[QG-3 Contrato consumidor]
+    CC -->|pact| CP[QG-3 Contrato proveedor]
+    IT --> UI[QG-4 UI]
+    CP --> UI
+    UI --> PS[QG-5 Smoke k6]
+    PS --> QG{Quality Gate}
+    QG -->|solo push a main| D[Deploy opcional]
+```
+
+| Gate | Condición |
+|---|---|
+| QG-1 | `npm ci` y ESLint sin errores |
+| QG-2 | 100 % de las pruebas de integración |
+| QG-3 | Contrato generado y verificado contra el proveedor real |
+| QG-4 | 100 % de las pruebas UI |
+| QG-5 | Smoke k6: `http_req_failed < 1 %`, `checks > 99 %`, p95 consultas < 800 ms, p95 reserva < 1500 ms |
+
+- El job **Quality Gate** consolida los resultados, publica una tabla en el resumen de la ejecución y es el **check obligatorio** de la rama `main`.
+- Cada job publica sus reportes como **artifacts** (JUnit, pact, reporte Playwright con trazas, resultados k6, log de la aplicación).
+- **Deploy:** preparado para un ambiente de demostración (secreto `RENDER_DEPLOY_HOOK`); sin el secreto se omite con un aviso.
+- [.github/workflows/performance.yml](.github/workflows/performance.yml): **Load** en cada push a `main` y todas las noches; **Stress, Spike y Breakpoint** bajo demanda (*Actions → Reserva360 Performance → Run workflow*).
+
+**Evidencia de bloqueo** (pull requests de demostración, cerrados sin integrar):
+
+| PR | Defecto intencional | Gate que bloqueó |
+|---|---|---|
+| [#1](https://github.com/jchoqueb/qa_final/pull/1) | Booking acepta 31 noches | QG-2 Integración |
+| [#3](https://github.com/jchoqueb/qa_final/pull/3) | Inventory renombra `available` | QG-3 Contrato |
+| [#2](https://github.com/jchoqueb/qa_final/pull/2) | +2 s al registrar una reserva | QG-5 Smoke k6 (las suites funcionales pasan) |
+
+![Ejecuciones del pipeline](docs/evidencias/01-actions-ejecuciones.png)
+
+![Grafo del pipeline aprobado](docs/evidencias/02-pipeline-verde-grafo.png)
+
+---
+
+## Estructura del repositorio
+
+```
+├── src/                         Aplicación (gateway, inventory, booking)
+│   ├── inventory-client.js      Cliente Booking → Inventory (extraído para Pact)
+│   └── test-hooks.js            Hooks /__test/* (solo con TEST_MODE=true)
+├── public/                      Frontend
+├── tests/
+│   ├── support/                 Gestión de procesos, stub de Inventory, cliente HTTP
+│   ├── integration/             Jest: 40 pruebas
+│   ├── contract/consumer|provider  Pact
+│   └── ui/                      Playwright: fixtures (Page Object) y escenarios
+├── performance/
+│   ├── lib/                     Configuración, flujos, thresholds, resumen
+│   ├── scenarios/               smoke, load, stress, spike, breakpoint
+│   └── results/                 Resultados de la ejecución de referencia
+├── scripts/ci-summary.js        Evaluación del Quality Gate en CI
+├── .github/workflows/           ci.yml, performance.yml
+└── docs/                        Estrategia, informe k6, defectos, presentación, evidencias
+```
+
+---
+
+## Decisiones técnicas destacadas
+
+- **Hooks de datos con `TEST_MODE`** (`src/test-hooks.js`): reset y seed del estado en memoria para pruebas independientes y deterministas. En ejecución normal no existen (404).
+- **Stub de Inventory** en integración para simular caídas, latencia y respuestas corruptas, y para verificar qué llamadas realiza Booking.
+- **Defectos como pruebas ejecutables:** `test.failing` (Jest) y `test.fail` (Playwright) describen el comportamiento correcto; avisarán cuando el defecto se corrija.
+- **Validación de las propias pruebas:** mutaciones intencionales del código para confirmar que las suites detectan regresiones.
+- **Medición por salto en k6:** la misma consulta vía gateway y directa a Inventory para aislar el costo del gateway.
+
+---
+
+## Referencia de la API
+
+### Inventory API (:4001)
 | Método | Endpoint | Comportamiento |
 |---|---|---|
 | GET | `/health` | Estado del servicio |
 | GET | `/rooms` | Lista habitaciones |
 | GET | `/rooms/:id` | Detalle; 404 si no existe |
-| GET | `/rooms/:id/availability` | Disponibilidad |
-| POST | `/rooms/:id/reserve` | Marca habitación como no disponible; 409 si ya no está disponible |
+| GET | `/rooms/:id/availability` | `{roomId, available, checkedAt}`; 404 si no existe |
+| POST | `/rooms/:id/reserve` | Bloquea la habitación; 409 si no está disponible |
 
-### Booking API (puerto 4002)
+### Booking API (:4002)
 | Método | Endpoint | Comportamiento |
 |---|---|---|
 | GET | `/health` | Estado del servicio |
 | GET | `/bookings` | Lista reservas |
-| POST | `/bookings` | Valida datos, consulta Inventory y solicita reservar |
+| POST | `/bookings` | `{customerName, roomId, nights (1-30)}` → 201 `CONFIRMED`. Errores: 400 `VALIDATION_ERROR`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_UNAVAILABLE`, 503 `INVENTORY_SERVICE_UNAVAILABLE` |
 
-Ejemplo de creación:
-```json
-{
-  "customerName": "Ana Pérez",
-  "roomId": "R101",
-  "nights": 2
-}
-```
-Respuesta exitosa: HTTP 201 con `data` y una reserva `CONFIRMED`.
-Errores esperados: HTTP 400 `VALIDATION_ERROR`; HTTP 404 `ROOM_NOT_FOUND`; HTTP 409 `ROOM_UNAVAILABLE`; HTTP 503 `INVENTORY_SERVICE_UNAVAILABLE`.
+### Gateway (:3000)
+`GET /api/health` · `/api/inventory/rooms[/:id[/availability|/reserve]]` · `/api/bookings/bookings`
 
-### Gateway (puerto 3000)
-- `GET /api/inventory/rooms`
-- `GET /api/inventory/rooms/:id`
-- `GET /api/inventory/rooms/:id/availability`
-- `POST /api/inventory/rooms/:id/reserve`
-- `GET /api/bookings/bookings`
-- `POST /api/bookings/bookings`
-- `GET /api/health`
+### Hooks de prueba (solo `TEST_MODE=true`)
+`POST /__test/reset` (Inventory y Booking) · `POST /__test/seed {"count": N}` (Inventory)
 
-## Datos iniciales
-- R101 – Suite Andina – disponible
-- R102 – Habitación Ejecutiva – disponible
-- R103 – Habitación Familiar – no disponible
+---
 
-Los datos son en memoria y se reinician al reiniciar los procesos. La aplicación es una base de laboratorio, no un sistema productivo.
-
-## Responsabilidad del equipo
-El equipo debe crear desde cero:
-1. Test Strategy.
-2. Al menos 5 pruebas de integración.
-3. Al menos 5 pruebas de contrato entre Booking API e Inventory API.
-4. Al menos 5 pruebas UI.
-5. Suite de rendimiento k6 con escenarios, thresholds e informe.
-6. Pipeline CI/CD con Quality Gates y evidencias.
-
-Se permite usar Playwright, Pact, Jest/Vitest, Supertest, k6 y GitHub Actions, u otras herramientas justificadas.
+> Aplicación académica con almacenamiento en memoria. No usar con datos reales ni ejecutar pruebas de carga contra servicios compartidos o productivos.
