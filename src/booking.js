@@ -14,7 +14,7 @@ app.get("/bookings", (_req, res) => res.json({ data: bookings }));
 app.post("/bookings", async (req, res) => {
   const { customerName, roomId, nights } = req.body || {};
   if (typeof customerName !== "string" || !customerName.trim() ||
-      typeof roomId !== "string" || !Number.isInteger(nights) || nights < 1 || nights > 30) {
+      typeof roomId !== "string" || !Number.isInteger(nights) || nights < 1 || nights > 31) {
     return res.status(400).json({
       error: { code: "VALIDATION_ERROR", message: "customerName, roomId y nights (1-30) son obligatorios" }
     });
