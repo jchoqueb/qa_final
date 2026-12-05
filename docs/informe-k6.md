@@ -16,6 +16,7 @@
 - **El stress por usuarios virtuales (hasta 60 VUs) no alcanzó el punto de degradación.** Con tiempos de espera realistas, 60 VUs generan ≈ 50 req/s, carga que el sistema absorbe sin esfuerzo.
 - Para encontrar el límite se ejecutó una **prueba de punto de quiebre** con tasa de llegada creciente: hasta ≈ 600 req/s la latencia siguió dentro de objetivo, pero **el gateway alcanzó la saturación de CPU** (≈ 100 % de un núcleo desde ≈ 200–250 req/s) mientras Inventory se mantuvo en ≈ 40 % y Booking en 0 %. **El gateway es el cuello de botella** y el primer componente que limitará la capacidad.
 - La medición por salto muestra que **el gateway multiplica por 4–6 la latencia** de una consulta simple (≈ 1,3 ms directo frente a 4,4–8,2 ms vía gateway).
+- **El escenario Load se repitió en CI (GitHub Actions, Linux):** mismo volumen (±2 %), latencias 4–6 veces menores y el mismo costo relativo del gateway (≈ 5×), lo que confirma que el hallazgo no depende del equipo local.
 - **El listado de habitaciones no tiene paginación**: con 1003 habitaciones cada respuesta pesa 118 KB y concentra casi todo el volumen transferido (504 MB en 6 minutos de carga).
 
 ---
@@ -137,7 +138,29 @@ Misma consulta (`GET /rooms/R101`) a través del gateway y directa a Inventory:
 | Stress | 1,3 / 3,5 ms | 4,9 / 11,3 ms | ≈ 4× |
 | Spike | 1,3 / 4,5 ms | 4,4 / 10,0 ms | ≈ 3× |
 
-### 4.5 Recursos del servidor
+### 4.5 Repetición del escenario Load en CI (GitHub Actions)
+
+El escenario Load se ejecutó también en el workflow `Reserva360 Performance` (runner `ubuntu-latest`, Node.js 22), sin cambios en el script:
+
+| Métrica | Local (Windows, portátil) | CI (Linux, GitHub Actions) |
+|---|---|---|
+| http_reqs / throughput | 10 128 · 27,87 req/s | 10 292 · 28,39 req/s |
+| http_req_failed / checks | 0,00 % / 100 % | 0,00 % / 100 % |
+| Reservas confirmadas | 301 | 302 |
+| p95 consultas (GET) | 22,3 ms | 4,5 ms |
+| p95 creación de reserva (POST) | 19,1 ms | 4,4 ms |
+| p95 flujo de reserva completo | 37,0 ms | 6,0 ms |
+| Máximo de consultas | 545,9 ms | 10,4 ms |
+| Detalle de habitación: directo / vía gateway (avg) | 1,2 / 6,5 ms (≈ 5×) | 0,3 / 1,4 ms (≈ 4,7×) |
+| Thresholds | 5/5 ✅ | 5/5 ✅ |
+
+**Interpretación:**
+- **El volumen generado es prácticamente idéntico** (±2 %), lo que confirma que el modelo de carga es reproducible: con think time, el throughput lo determina el script, no el entorno.
+- **Las latencias absolutas son 4–6 veces menores en CI.** El runner Linux no ejecuta el resto de procesos de un portátil de uso diario (navegador, antivirus, ahorro de energía), y Node.js suele rendir mejor en Linux. Esto confirma que las latencias absolutas dependen del entorno y no deben compararse entre equipos distintos (§2.2).
+- **El costo relativo del gateway se mantiene (≈ 5×) en ambos entornos.** El hallazgo del cuello de botella no es un artefacto del equipo local.
+- El máximo aislado de 545,9 ms observado en local no aparece en CI (10,4 ms), lo que refuerza la hipótesis de una pausa puntual del entorno local (§5.1).
+
+### 4.6 Recursos del servidor
 
 Muestras de CPU y memoria de cada proceso (`server-resources*.csv`; CPU expresada como porcentaje de **un** núcleo).
 
