@@ -244,13 +244,28 @@ jobs:
       - name: Verificar configuración del ambiente
         id: config
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ] || [ -z "$RENDER_URL" ]; then
-            echo "::notice title=Deploy omitido::Falta el secreto RENDER_DEPLOY_HOOK o la variable RENDER_URL."
+          # Sin ambiente configurado: se omite. Configuración parcial o inválida: falla,
+          # para que un error de configuración no pase como un deploy exitoso.
+          if [ -z "$RENDER_DEPLOY_HOOK" ] && [ -z "$RENDER_URL" ]; then
+            echo "::notice title=Deploy omitido::No hay ambiente de demostración configurado."
             echo "### ⏭️ Deploy omitido: ambiente de demostración no configurado." >> "$GITHUB_STEP_SUMMARY"
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          case "$RENDER_URL" in
+            *api.render.com/deploy*)
+              echo "::error title=Configuración inválida::La variable RENDER_URL contiene un deploy hook. Debe ser la URL pública de la app; el hook va solo en el secreto RENDER_DEPLOY_HOOK (y conviene regenerarlo)."
+              exit 1 ;;
+            https://*) ;;
+            *)
+              echo "::error title=Configuración inválida::La variable RENDER_URL debe ser la URL pública https:// de la app."
+              exit 1 ;;
+          esac
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error title=Configuración incompleta::Falta el secreto RENDER_DEPLOY_HOOK."
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.config.outputs.enabled == 'true'
       - uses: actions/setup-node@v4
