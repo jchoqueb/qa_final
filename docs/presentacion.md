@@ -224,26 +224,3 @@ Que la respuesta sea "no" **no significa que el proyecto fracasó**: significa q
 | Resultados y análisis de rendimiento | [Informe k6](informe-k6.md) |
 | Los 5 defectos con pasos para reproducirlos | [Registro de defectos](defectos.md) |
 | Instalación, ejecución de las pruebas y capturas del pipeline | [README](../README.md) |
-
-### Preguntas frecuentes
-
-**¿Por qué tan pocas pruebas unitarias?**
-Se aplicaron solo donde hay lógica aislable que mitiga un riesgo Crítico o Alto: el cliente HTTP de Booking. Son 7 pruebas que corren en menos de 1 segundo y cubren el 100 % de ese módulo. El resto del riesgo está en la colaboración entre servicios, que se cubre con integración y contrato.
-
-**¿No son demasiados casos de integración (40)?**
-Son 10 pruebas, una por escenario de riesgo. Los 40 casos salen de ejecutar algunas con varios datos (*data-driven testing*): solo IT-04 aporta 18. Una prueba, muchos datos, sin duplicar código.
-
-**¿Cómo saben que las pruebas realmente detectan errores?**
-Se probaron a sí mismas con **mutaciones**: se introdujeron errores a propósito en el código y se comprobó que alguna prueba fallara. Las pruebas unitarias detectaron las 6 mutaciones del cliente HTTP, y Pact detectó los 4 cambios incompatibles de Inventory.
-
-**¿Modificaron la aplicación?**
-Solo para hacerla verificable, sin cambiar la lógica de negocio: rutas de prueba que existen únicamente en modo de pruebas, la extracción del cliente HTTP a un módulo propio y una ruta `/api/version` para verificar el despliegue. Los defectos **no** se corrigieron, a propósito: el objetivo era evaluar la calidad y recomendar.
-
-**¿Por qué no hicieron pruebas de carga contra Render?**
-Porque es un plan gratuito con recursos compartidos: se mediría la infraestructura de Render, no la aplicación. La carga se ejecuta en un ambiente controlado (local y CI); contra Render solo se ejecuta una verificación funcional.
-
-**¿El XSS no queda expuesto en la demo pública?**
-Sí, y es una decisión consciente: los datos están en memoria y se borran al reiniciar. Precisamente por eso DEF-05 bloquea un despliegue productivo.
-
-**¿Qué limitaciones tiene el trabajo?**
-k6 corre en la misma máquina que la aplicación, los thresholds son objetivos de laboratorio y la demo usa un plan gratuito. Están declaradas en la [Test Strategy](test-strategy.md) y en el [informe k6](informe-k6.md), junto con cómo se resolverían.
