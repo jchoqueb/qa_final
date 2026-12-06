@@ -38,6 +38,15 @@ jobs:
         run: npm ci
       - name: Análisis estático (ESLint)
         run: npm run validate
+      - name: Pruebas unitarias (riesgos Críticos y Altos)
+        run: npm run test:unit
+      - name: Publicar reporte JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-unit
+          path: artifacts/junit/
+          if-no-files-found: ignore
 
   integration:
     name: "QG-2 · Integración"

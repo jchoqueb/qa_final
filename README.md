@@ -13,6 +13,7 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 
 | Nivel | Herramienta | Pruebas | Resultado |
 |---|---|---|---|
+| Unitario (solo riesgos Críticos y Altos) | Jest | 10 (7 escenarios) | ✅ 10/10 en < 1 s |
 | Integración Booking ↔ Inventory | Jest | 40 (10 escenarios) | ✅ 40/40 |
 | Contrato consumidor/proveedor | Pact | 6 contratos + verificación del proveedor | ✅ 6/6 · ✅ proveedor |
 | UI end-to-end | Playwright | 12 (7 escenarios) | ✅ 12/12 |
@@ -90,10 +91,11 @@ Las suites de integración, contrato y UI **levantan los servicios automáticame
 | Comando | Qué ejecuta | Duración aprox. |
 |---|---|---|
 | `npm run validate` | Análisis estático (ESLint) | 5 s |
+| `npm run test:unit` | 10 pruebas unitarias del cliente Booking → Inventory | 1 s |
 | `npm run test:integration` | 40 pruebas de integración | 10 s |
 | `npm run test:contract` | Pact: genera el contrato (consumidor) y lo verifica (proveedor) | 10 s |
 | `npm run test:ui` | 12 pruebas UI con Playwright | 25 s |
-| `npm test` | Integración + contrato + UI | 50 s |
+| `npm test` | Unitario + integración + contrato + UI | 50 s |
 
 **Reportes generados:**
 - JUnit de cada suite: `artifacts/junit/*.xml`
@@ -128,7 +130,7 @@ Definido en [.github/workflows/ci.yml](.github/workflows/ci.yml). Se ejecuta en 
 
 ```mermaid
 flowchart LR
-    V[QG-1 Validación] --> IT[QG-2 Integración]
+    V[QG-1 Validación + unitarias] --> IT[QG-2 Integración]
     V --> CC[QG-3 Contrato consumidor]
     CC -->|pact| CP[QG-3 Contrato proveedor]
     IT --> UI[QG-4 UI]
@@ -140,7 +142,7 @@ flowchart LR
 
 | Gate | Condición |
 |---|---|
-| QG-1 | `npm ci` y ESLint sin errores |
+| QG-1 | `npm ci` y ESLint sin errores; 100 % de las pruebas unitarias |
 | QG-2 | 100 % de las pruebas de integración |
 | QG-3 | Contrato generado y verificado contra el proveedor real |
 | QG-4 | 100 % de las pruebas UI |
@@ -218,6 +220,7 @@ Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero l
 ├── public/                      Frontend
 ├── tests/
 │   ├── support/                 Gestión de procesos, stub de Inventory, cliente HTTP
+│   ├── unit/                    Jest: 10 pruebas (cliente HTTP, riesgos Críticos y Altos)
 │   ├── integration/             Jest: 40 pruebas
 │   ├── contract/consumer|provider  Pact
 │   └── ui/                      Playwright: fixtures (Page Object) y escenarios
@@ -237,6 +240,7 @@ Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero l
 - **Hooks de datos con `TEST_MODE`** (`src/test-hooks.js`): reset y seed del estado en memoria para pruebas independientes y deterministas. En ejecución normal no existen (404).
 - **Stub de Inventory** en integración para simular caídas, latencia y respuestas corruptas, y para verificar qué llamadas realiza Booking.
 - **Defectos como pruebas ejecutables:** `test.failing` (Jest) y `test.fail` (Playwright) describen el comportamiento correcto; avisarán cuando el defecto se corrija.
+- **Unitarias selectivas:** solo para la lógica aislable de riesgos Críticos y Altos (el cliente HTTP de Booking: R-01, R-02, R-04), con `fetch` simulado. Señalan la causa exacta de DEF-02 y DEF-03 en menos de 1 s.
 - **Validación de las propias pruebas:** mutaciones intencionales del código para confirmar que las suites detectan regresiones.
 - **Medición por salto en k6:** la misma consulta vía gateway y directa a Inventory para aislar el costo del gateway.
 

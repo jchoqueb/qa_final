@@ -11,8 +11,8 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 | ID | Título | Severidad | Riesgo | Detectado por | Estado |
 |---|---|---|---|---|---|
 | DEF-01 | La ruta raíz `/api/inventory` del gateway responde 404 | Baja | R-08 | IT-09 | Abierto |
-| DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | R-01 | IT-08 | Abierto |
-| DEF-03 | Habitación bloqueada sin reserva tras un fallo posterior al bloqueo | Alta | R-04 | IT-06 | Abierto |
+| DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | R-01 | IT-08, UT-06 | Abierto |
+| DEF-03 | Habitación bloqueada sin reserva tras un fallo posterior al bloqueo | Alta | R-04 | IT-06 (causa aislada en UT-07) | Abierto |
 | DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | R-05 | IT-04 | Abierto |
 | DEF-05 | XSS almacenado en el listado de reservas | **Crítica** | R-06 | UI-07 | Abierto |
 
