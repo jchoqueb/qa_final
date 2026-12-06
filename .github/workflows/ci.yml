@@ -1,6 +1,6 @@
 # Pipeline CI/CD de Reserva360.
 # Flujo: validate → (integration ∥ contract-consumer → contract-provider) → ui
-#        → perf-smoke → quality-gate → deploy (opcional, solo push a main).
+#        → perf-smoke → quality-gate → deploy a Render + smoke (solo push a main).
 # Cada job es un Quality Gate: si falla, los jobs dependientes se omiten y el
 # job "Quality Gate" (check obligatorio en la protección de main) falla.
 name: Reserva360 CI
@@ -226,21 +226,42 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
         run: node scripts/ci-summary.js ci-artifacts
 
+  # Despliegue continuo al ambiente de demostración (Render, Auto-Deploy desactivado):
+  # solo después del Quality Gate y solo en main. Luego, smoke contra la URL pública.
   deploy:
-    name: "Deploy (demo, opcional)"
+    name: "Deploy · demo (Render)"
     needs: quality-gate
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
+    environment:
+      name: demo
+      url: ${{ vars.RENDER_URL }}
+    env:
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      RENDER_URL: ${{ vars.RENDER_URL }}
     steps:
-      - name: Solicitar despliegue al ambiente de demostración
-        env:
-          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      - name: Verificar configuración del ambiente
+        id: config
         run: |
-          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
-            echo "::notice title=Deploy omitido::No hay ambiente de demostración configurado (secreto RENDER_DEPLOY_HOOK)."
+          if [ -z "$RENDER_DEPLOY_HOOK" ] || [ -z "$RENDER_URL" ]; then
+            echo "::notice title=Deploy omitido::Falta el secreto RENDER_DEPLOY_HOOK o la variable RENDER_URL."
             echo "### ⏭️ Deploy omitido: ambiente de demostración no configurado." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
-          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK"
-          echo "### 🚀 Despliegue solicitado al ambiente de demostración." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.enabled == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Solicitar despliegue a Render
+        if: steps.config.outputs.enabled == 'true'
+        run: |
+          curl --fail --silent --show-error -X POST "$RENDER_DEPLOY_HOOK" -o /dev/null
+          echo "Despliegue solicitado para el commit ${GITHUB_SHA::7}"
+      - name: Smoke posterior al despliegue
+        if: steps.config.outputs.enabled == 'true'
+        run: node scripts/post-deploy-smoke.js "$RENDER_URL" "$GITHUB_SHA"

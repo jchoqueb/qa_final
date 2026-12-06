@@ -29,6 +29,9 @@ app.use("/api/bookings", (req, res) => {
   proxy(BOOKING_URL, req, res);
 });
 app.get("/api/health", (_req, res) => res.json({ service: "reserva360-gateway", status: "UP" }));
+// Versión desplegada: Render define RENDER_GIT_COMMIT. El pipeline la usa para
+// confirmar que el ambiente ya ejecuta el commit que aprobó el Quality Gate.
+app.get("/api/version", (_req, res) => res.json({ commit: process.env.RENDER_GIT_COMMIT || "local" }));
 
 const port = Number(process.env.PORT || 3000);
 app.listen(port, () => console.log(`Reserva360 UI/Gateway listening on ${port}`));
