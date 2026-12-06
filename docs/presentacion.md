@@ -75,6 +75,7 @@ npm run test:contract
   - PR #1 → integración.
   - PR #3 → contrato (y la integración muestra el impacto real: se rechazan todas las reservas).
   - **PR #2 → todas las pruebas funcionales pasan, pero el smoke bloquea por rendimiento.**
+- Protección de `main` (captura 08c): PR obligatorio + check `Quality Gate` requerido, sin excepción para administradores. En el PR #2 el botón *Merge* queda deshabilitado (captura 07). Antes de activar la regla el botón estaba disponible (captura 07a): **sin protección de rama, el pipeline solo avisa; con ella, bloquea**.
 - Artifacts en cada ejecución; load nocturno; stress/spike bajo demanda.
 
 ## 7. Conclusiones (1 min)

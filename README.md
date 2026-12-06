@@ -193,6 +193,20 @@ Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero l
 
 ![Load en CI](docs/evidencias/09-ci-load-resumen.png)
 
+**Protección de la rama `main`:** PR obligatorio (sin push directo), check **`Quality Gate`** requerido y sin excepción para administradores. Todo cambio sigue el flujo *rama → PR → Quality Gate ✅ → merge*.
+
+![Regla de protección de main](docs/evidencias/08a-proteccion-rama-lista.png)
+
+![PR obligatorio antes del merge](docs/evidencias/08b-proteccion-rama-pr-requerido.png)
+
+![Quality Gate como check requerido](docs/evidencias/08c-proteccion-rama-quality-gate-requerido.png)
+
+![Sin bypass para administradores](docs/evidencias/08d-proteccion-rama-sin-bypass.png)
+
+**Merge bloqueado en el PR #2:** aunque 5 checks pasan, fallan QG-5 y Quality Gate, y el botón *Merge pull request* queda deshabilitado.
+
+![PR #2: merge bloqueado](docs/evidencias/07-pr2-merge-bloqueado.png)
+
 ---
 
 ## Estructura del repositorio
