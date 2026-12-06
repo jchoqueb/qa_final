@@ -13,25 +13,23 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 
 ## Guía para el revisor
 
-Cada entregable exigido en el enunciado (§6 *Entregables finales*), dónde encontrarlo y qué criterio de la rúbrica evidencia.
+Cada entregable exigido en el enunciado (§6 *Entregables finales*) y dónde encontrarlo.
 
 ### Entregables finales → dónde están
 
-| # | Entregable | Dónde está | Rúbrica |
-|---|---|---|---|
-| 1 | **Repositorio Git con la aplicación base y todo el código de pruebas** | Repositorio: [github.com/jchoqueb/qa_final](https://github.com/jchoqueb/qa_final)<br>Aplicación: [src/](src/) · [public/](public/)<br>Pruebas: [tests/](tests/) (integración, contrato, UI y, como adicional, unitarias) · [performance/](performance/) (k6)<br>Mapa completo: [Estructura del repositorio](#estructura-del-repositorio) | Base de todos los criterios |
-| 2 | **Documento Test Strategy** | [docs/test-strategy.md](docs/test-strategy.md): [§4 riesgos priorizados (9, RPN)](docs/test-strategy.md#4-análisis-de-riesgos) · [§5 enfoque por nivel](docs/test-strategy.md#5-enfoque-por-nivel-de-prueba) · [§9 criterios de entrada/salida/suspensión](docs/test-strategy.md#9-criterios-de-entrada-salida-suspensión-y-reanudación) · [§10 Quality Gates y métricas](docs/test-strategy.md#10-quality-gates-y-métricas) · [§11 trazabilidad](docs/test-strategy.md#11-matriz-de-trazabilidad) · [§12 resultados y defectos](docs/test-strategy.md#12-resultados-y-defectos) | Test Strategy (15 %) |
-| 3 | **Suites automatizadas de integración, contrato y UI** | Integración: [tests/integration/](tests/integration/), 10 pruebas, 40 casos ([§5.1](docs/test-strategy.md#51-integración))<br>Contrato: [tests/contract/](tests/contract/) y [pacts/](pacts/), 6 contratos Pact ([§5.2](docs/test-strategy.md#52-contrato))<br>UI: [tests/ui/](tests/ui/), 7 pruebas Playwright, 12 casos ([§5.3](docs/test-strategy.md#53-interfaz-de-usuario))<br>Adicional: [tests/unit/](tests/unit/), 7 pruebas unitarias del cliente HTTP para los riesgos Críticos y Altos, 10 casos ([§5.0](docs/test-strategy.md#50-unitario-selectivo-solo-riesgos-críticos-y-altos))<br>Detalle caso por caso: [tabla siguiente](#casos-exigidos-por-el-enunciado--prueba) | Integración, Contrato y UI (15 % c/u) |
-| 4 | **Scripts k6 y reporte de resultados con análisis** | Scripts: [performance/scenarios/](performance/scenarios/) (smoke, load, stress, spike y breakpoint)<br>Reporte: [docs/informe-k6.md](docs/informe-k6.md): [thresholds](docs/informe-k6.md#33-métricas-y-thresholds) · [resultados](docs/informe-k6.md#4-resultados) · [análisis](docs/informe-k6.md#5-análisis) · [recomendaciones](docs/informe-k6.md#6-recomendaciones)<br>Dashboards HTML y datos crudos: [performance/results/](performance/results/) | k6 (20 %) |
-| 5 | **Workflow(s) CI/CD y evidencia de ejecuciones exitosas y fallidas** | Workflows: [ci.yml](.github/workflows/ci.yml) (6 Quality Gates y deploy) · [performance.yml](.github/workflows/performance.yml) (load programado, stress bajo demanda)<br>Evidencia: [ejecución aprobada](#pipeline-aprobado) · [ejecuciones bloqueadas (3 razones)](#bloqueos-tres-razones-distintas) · [rama protegida](#protección-de-la-rama-main) · [deploy verificado](#despliegue-continuo) · [historial en Actions](https://github.com/jchoqueb/qa_final/actions) | CI/CD (15 %) |
-| 6 | **README con instrucciones para instalar, ejecutar pruebas y reproducir resultados** | Este archivo: [Instalación](#instalación) · [Ejecutar la aplicación](#ejecutar-la-aplicación) · [Ejecutar las pruebas](#ejecutar-las-pruebas) · [Reproducir rendimiento (k6)](#pruebas-de-rendimiento-k6) | README y presentación (5 %) |
-| 7 | **Presentación o demostración técnica** | Guion de la defensa: [docs/presentacion.md](docs/presentacion.md) · Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/) | README y presentación (5 %) |
+| # | Entregable | Dónde está |
+|---|---|---|
+| 1 | **Repositorio Git con la aplicación base y todo el código de pruebas** | Repositorio: [github.com/jchoqueb/qa_final](https://github.com/jchoqueb/qa_final)<br>Aplicación: [src/](src/) · [public/](public/)<br>Pruebas: [tests/](tests/) (integración, contrato, UI y, como adicional, unitarias) · [performance/](performance/) (k6)<br>Mapa completo: [Estructura del repositorio](#estructura-del-repositorio) |
+| 2 | **Documento Test Strategy** | [docs/test-strategy.md](docs/test-strategy.md): [§4 riesgos priorizados (9, RPN)](docs/test-strategy.md#4-análisis-de-riesgos) · [§5 enfoque por nivel](docs/test-strategy.md#5-enfoque-por-nivel-de-prueba) · [§9 criterios de entrada/salida/suspensión](docs/test-strategy.md#9-criterios-de-entrada-salida-suspensión-y-reanudación) · [§10 Quality Gates y métricas](docs/test-strategy.md#10-quality-gates-y-métricas) · [§11 trazabilidad](docs/test-strategy.md#11-matriz-de-trazabilidad) · [§12 resultados y defectos](docs/test-strategy.md#12-resultados-y-defectos) |
+| 3 | **Suites automatizadas de integración, contrato y UI** | Integración: [tests/integration/](tests/integration/), 10 pruebas, 40 casos ([§5.1](docs/test-strategy.md#51-integración))<br>Contrato: [tests/contract/](tests/contract/) y [pacts/](pacts/), 6 contratos Pact ([§5.2](docs/test-strategy.md#52-contrato))<br>UI: [tests/ui/](tests/ui/), 7 pruebas Playwright, 12 casos ([§5.3](docs/test-strategy.md#53-interfaz-de-usuario))<br>Adicional: [tests/unit/](tests/unit/), 7 pruebas unitarias del cliente HTTP para los riesgos Críticos y Altos, 10 casos ([§5.0](docs/test-strategy.md#50-unitario-selectivo-solo-riesgos-críticos-y-altos))<br>Detalle caso por caso: [tabla siguiente](#casos-exigidos-por-el-enunciado---prueba) |
+| 4 | **Scripts k6 y reporte de resultados con análisis** | Scripts: [performance/scenarios/](performance/scenarios/) (smoke, load, stress, spike y breakpoint)<br>Reporte: [docs/informe-k6.md](docs/informe-k6.md): [thresholds](docs/informe-k6.md#33-métricas-y-thresholds) · [resultados](docs/informe-k6.md#4-resultados) · [análisis](docs/informe-k6.md#5-análisis) · [recomendaciones](docs/informe-k6.md#6-recomendaciones)<br>Dashboards HTML y datos crudos: [performance/results/](performance/results/) |
+| 5 | **Workflow(s) CI/CD y evidencia de ejecuciones exitosas y fallidas** | Workflows: [ci.yml](.github/workflows/ci.yml) (6 Quality Gates y deploy) · [performance.yml](.github/workflows/performance.yml) (load programado, stress bajo demanda)<br>Evidencia: [ejecución aprobada](#pipeline-aprobado) · [ejecuciones bloqueadas (3 razones)](#bloqueos-tres-razones-distintas) · [rama protegida](#protección-de-la-rama-main) · [deploy verificado](#despliegue-continuo) · [historial en Actions](https://github.com/jchoqueb/qa_final/actions) |
+| 6 | **README con instrucciones para instalar, ejecutar pruebas y reproducir resultados** | Este archivo: [Instalación](#instalación) · [Ejecutar la aplicación](#ejecutar-la-aplicación) · [Ejecutar las pruebas](#ejecutar-las-pruebas) · [Reproducir rendimiento (k6)](#pruebas-de-rendimiento-k6) |
+| 7 | **Presentación o demostración técnica** | Presentación didáctica de 12 minutos: [docs/presentacion.md](docs/presentacion.md) · Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/) |
 
 Complementos: [registro de defectos](docs/defectos.md) (5 defectos, cada uno reproducido por una prueba) y [despliegue continuo verificado](#despliegue-continuo).
 
-**Recorrido sugerido (≈ 15 minutos):** [Resultados en una mirada](#resultados-en-una-mirada) → Test Strategy [§4](docs/test-strategy.md#4-análisis-de-riesgos) y [§11](docs/test-strategy.md#11-matriz-de-trazabilidad) → [Evidencias](#evidencias) → Informe k6 [§4](docs/informe-k6.md#4-resultados) y [§5](docs/informe-k6.md#5-análisis). Para reproducir todo en local (≈ 1 min): `npm ci`, `npx playwright install chromium`, `npm test`.
-
-### Casos exigidos por el enunciado → prueba
+### Casos exigidos por el enunciado - prueba
 
 | Enunciado | Caso exigido | Prueba | Archivo |
 |---|---|---|---|
@@ -101,7 +99,7 @@ Las unitarias se limitan a la única pieza con lógica aislable y riesgo alto; e
 | [Test Strategy](docs/test-strategy.md) | Alcance, análisis de riesgos (FMEA), enfoque por nivel, herramientas, datos, criterios, Quality Gates, trazabilidad, resultados y conclusiones |
 | [Informe de rendimiento](docs/informe-k6.md) | Diseño de la carga, resultados, thresholds, cuellos de botella y recomendaciones |
 | [Registro de defectos](docs/defectos.md) | DEF-01 a DEF-05 con pasos, resultado esperado/obtenido, causa e impacto |
-| [Guion de la presentación](docs/presentacion.md) | Agenda con tiempos, diapositivas sugeridas, guion por bloque, cifras clave y preguntas frecuentes |
+| [Presentación técnica](docs/presentacion.md) | Explicación didáctica del trabajo completo en 12 minutos: problema, riesgos, niveles de prueba, rendimiento, pipeline y conclusión |
 | [Guía para el revisor](#guía-para-el-revisor) | Los 7 entregables finales, dónde están y cada caso exigido |
 | [Evidencias](#evidencias) | Capturas del pipeline: ejecuciones aprobadas y bloqueadas, protección de rama y despliegue |
 
@@ -371,4 +369,3 @@ El primer run de la lista (*Reserva360 Performance #4: Scheduled*) es la ejecuci
 
 ---
 
-> Aplicación académica con almacenamiento en memoria. No usar con datos reales ni ejecutar pruebas de carga contra servicios compartidos o productivos.
