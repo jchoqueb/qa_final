@@ -8,7 +8,7 @@ Duración objetivo: **12–15 minutos** de exposición + preguntas. Cada bloque 
 |---|---|---|---|---|
 | 1 | Contexto y objetivo | 1 min | 1:00 | — |
 | 2 | Análisis de riesgos | 2 min | 3:00 | Test Strategy (15 %) |
-| 3 | Integración y contrato | 3 min | 6:00 | Integración (15 %) · Contrato (15 %) |
+| 3 | Unitario, integración y contrato | 3 min | 6:00 | Integración (15 %) · Contrato (15 %) |
 | 4 | UI | 1,5 min | 7:30 | UI (15 %) |
 | 5 | Rendimiento | 3 min | 10:30 | k6 (20 %) |
 | 6 | Pipeline y Quality Gates | 2,5 min | 13:00 | CI/CD (15 %) |
@@ -63,16 +63,18 @@ Si el tiempo se acorta, recortar primero el bloque 4 (mostrar solo UI-07) y la e
 
 **Mensaje clave:** "Cada prueba existe porque mitiga un riesgo; la trazabilidad está en la §11".
 
-## 3. Integración y contrato (3 min)
+## 3. Unitario, integración y contrato (3 min)
 
 **Mostrar:** `tests/integration/booking-inventory-failures.test.js` (stub) y la ejecución en vivo:
 
 ```bash
+npm run test:unit -- --verbose
 npm run test:integration -- --verbose
 npm run test:contract
 ```
 
-- 40 pruebas en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas.
+- **Unitarias selectivas:** 10 pruebas en < 1 s, solo sobre el cliente HTTP de Booking (riesgos R-01, R-02 y R-04). Aíslan la causa exacta de DEF-02 (sin timeout) y DEF-03 (JSON inválido tras bloquear la habitación). Corren en QG-1, antes que todo lo demás.
+- 40 pruebas de integración en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas.
 - Las aserciones verifican **efectos** en ambos servicios, no solo el código HTTP.
 - Concurrencia: 5 solicitudes simultáneas → exactamente una 201.
 - **Pact:** 6 contratos. El mock del consumidor se verifica contra el proveedor real; por eso no puede quedar desactualizado.
@@ -121,7 +123,7 @@ npm run test:contract
 
 **Mostrar:** Test Strategy §12.5.
 
-- 59 pruebas automatizadas en verde y 5 defectos reales, todos anticipados por el análisis de riesgos.
+- 69 pruebas automatizadas en verde y 5 defectos reales, todos anticipados por el análisis de riesgos.
 - Cada nivel encontró algo que los demás no habrían detectado: integración → timeout e inconsistencia; contrato → rupturas de API; UI → XSS; rendimiento → cuello de botella del gateway.
 - Recomendación: **no liberar a producción** hasta corregir DEF-05, DEF-02 y DEF-03; escalar el gateway y paginar el listado.
 
@@ -134,7 +136,7 @@ npm run test:contract
 | Dato | Valor |
 |---|---|
 | Riesgos de producto | 9 (3 Críticos, 3 Altos, 2 Medios, 1 Bajo) · RPN máximo 27 (R-01) |
-| Pruebas automatizadas | 59 = 40 integración + 6 contrato + 1 verificación del proveedor + 12 UI |
+| Pruebas automatizadas | 69 = 10 unitarias + 40 integración + 6 contrato + 1 verificación del proveedor + 12 UI |
 | Defectos | 5: DEF-05 crítico (XSS), DEF-02 y DEF-03 altos, DEF-04 medio, DEF-01 bajo |
 | Quality Gates | 6: QG-1 a QG-5 bloqueantes en cada PR; QG-6 (load) es una alerta después de integrar |
 | Thresholds del smoke | errores < 1 %, checks > 99 %, p95 consultas < 800 ms, p95 reserva < 1500 ms |
@@ -148,8 +150,11 @@ npm run test:contract
 
 ### Estrategia y alcance
 
-**¿Por qué no hay pruebas unitarias?**
-El enunciado no las exige y la aplicación casi no tiene lógica de dominio aislable: la validación está dentro de los handlers y el riesgo está en la colaboración entre servicios. Se aplicó una distribución tipo *testing trophy* / *honeycomb*, habitual en microservicios: la base son pruebas de integración y contrato rápidas (40 pruebas en ≈ 9 s). La validación se cubre desde la API con 14 casos inválidos y valores límite.
+**¿Por qué tan pocas pruebas unitarias?**
+Porque se aplicaron **solo donde aportan**: lógica aislable que mitiga un riesgo Crítico o Alto. La única pieza que cumple ambas condiciones es el cliente HTTP de Booking (R-01, R-02, R-04): 10 pruebas en menos de 1 s, validadas con 6 mutaciones. El resto del riesgo está en la colaboración entre servicios, así que la base de la estrategia es integración y contrato (distribución *honeycomb*, habitual en microservicios). La validación de datos (R-05, riesgo Medio) se cubre desde la API con 14 casos inválidos y valores límite.
+
+**¿Qué aportan las unitarias que no aporte la integración?**
+Precisión y velocidad. IT-08 demuestra que Booking se cuelga si Inventory es lento; UT-06 señala la línea exacta: `fetch` sin `AbortSignal`. IT-06 demuestra que la habitación queda bloqueada; UT-07 muestra la causa: el cliente rechaza un cuerpo no JSON después de que Inventory ya reservó. Además, corren en QG-1 y dan feedback antes que cualquier otra suite.
 
 **¿Modificaron la aplicación? ¿No era solo probarla?**
 Solo se hicieron cambios de **testabilidad**, sin alterar la lógica de negocio:

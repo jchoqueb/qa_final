@@ -11,7 +11,7 @@ const artifactsDir = process.argv[2] || "ci-artifacts";
 const needs = JSON.parse(process.env.NEEDS_JSON || "{}");
 
 const GATES = [
-  { job: "validate", gate: "QG-1", label: "Validación (npm ci + ESLint)" },
+  { job: "validate", gate: "QG-1", label: "Validación (npm ci + ESLint + pruebas unitarias)", junit: "unit-results.xml" },
   { job: "integration", gate: "QG-2", label: "Pruebas de integración", junit: "integration-results.xml" },
   { job: "contract-consumer", gate: "QG-3", label: "Contrato · consumidor (genera pact)", junit: "contract-consumer-results.xml" },
   { job: "contract-provider", gate: "QG-3", label: "Contrato · verificación del proveedor", junit: "contract-provider-results.xml" },
