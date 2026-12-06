@@ -3,23 +3,11 @@
 **¿Cómo se decide, con evidencia, si una aplicación está lista para producción?**
 
 Proyecto final del módulo *QA Automation y Estrategias de Testing Modernas*. Autor: Juan Choque Baldiviezo.
-Duración: 12 minutos. Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/).
-
-| # | Tema | Tiempo |
-|---|---|---|
-| 1 | El problema | 1 min |
-| 2 | Primero los riesgos | 1,5 min |
-| 3 | Un mapa de cinco niveles | 1 min |
-| 4 | Pruebas de integración | 1,5 min |
-| 5 | Pruebas de contrato | 1 min |
-| 6 | Pruebas de interfaz (UI) | 1 min |
-| 7 | Pruebas de rendimiento | 2 min |
-| 8 | El pipeline decide | 1,5 min |
-| 9 | La respuesta y lo aprendido | 1,5 min |
+Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/).
 
 ---
 
-## 1. El problema (1 min)
+## 1. El problema
 
 Reserva360 es una aplicación de reservas de hotel formada por **tres servicios** que se comunican por HTTP:
 
@@ -41,7 +29,7 @@ Para responderla diseñamos una **estrategia de calidad**, la automatizamos y la
 
 ---
 
-## 2. Primero los riesgos (1,5 min)
+## 2. Primero los riesgos
 
 > **Concepto: testing guiado por riesgos.** Probar todo es imposible. Una estrategia madura empieza preguntando *¿qué podría salir mal y cuánto dolería?*, y dedica más esfuerzo a lo más peligroso.
 
@@ -61,7 +49,7 @@ Resultado: 3 riesgos Críticos, 3 Altos, 2 Medios y 1 Bajo. **Cada prueba del pr
 
 ---
 
-## 3. Un mapa de cinco niveles (1 min)
+## 3. Un mapa de cinco niveles
 
 > **Concepto: niveles de prueba.** Cada nivel responde una pregunta distinta. Repetir la misma verificación en todos los niveles cuesta tiempo sin aportar información.
 
@@ -80,7 +68,7 @@ Dos aclaraciones de vocabulario:
 
 ---
 
-## 4. Pruebas de integración (1,5 min)
+## 4. Pruebas de integración
 
 > **Concepto: prueba de integración.** Verifica que dos componentes reales colaboran correctamente, incluyendo qué pasa cuando uno de ellos falla.
 
@@ -104,7 +92,7 @@ Una buena prueba verifica **efectos**, no solo el código HTTP: después de cada
 
 ---
 
-## 5. Pruebas de contrato (1 min)
+## 5. Pruebas de contrato
 
 > **Concepto: prueba de contrato (*consumer-driven*).** El consumidor (Booking) declara qué respuesta necesita del proveedor (Inventory). Esa declaración se guarda como un **contrato** y el proveedor real debe cumplirla.
 
@@ -122,7 +110,7 @@ Escribimos **6 contratos** con Pact: disponibilidad (200), habitación inexisten
 
 ---
 
-## 6. Pruebas de interfaz (UI) (1 min)
+## 6. Pruebas de interfaz (UI)
 
 > **Concepto: prueba end-to-end de UI.** Automatiza lo que haría una persona en el navegador: abrir la página, completar el formulario y leer el resultado.
 
@@ -137,7 +125,7 @@ Ninguna prueba de API lo habría detectado: la API guarda el texto correctamente
 
 ---
 
-## 7. Pruebas de rendimiento (2 min)
+## 7. Pruebas de rendimiento
 
 > **Concepto: prueba de rendimiento.** Mide si el sistema responde a tiempo con muchos usuarios y encuentra el componente que se satura primero (el **cuello de botella**).
 
@@ -168,7 +156,7 @@ Detalle completo: [informe de rendimiento](informe-k6.md).
 
 ---
 
-## 8. El pipeline decide (1,5 min)
+## 8. El pipeline decide
 
 > **Concepto: Quality Gate.** Un control automático que **bloquea** la entrega si no se cumple un criterio de calidad. Sin bloqueo, una prueba solo informa; con bloqueo, decide.
 
@@ -201,7 +189,7 @@ Dos piezas cierran el circuito:
 
 ---
 
-## 9. La respuesta y lo aprendido (1,5 min)
+## 9. La respuesta y lo aprendido
 
 **Cada nivel encontró algo que los demás no habrían visto:**
 

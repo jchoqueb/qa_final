@@ -25,7 +25,7 @@ Cada entregable exigido en el enunciado (§6 *Entregables finales*) y dónde enc
 | 4 | **Scripts k6 y reporte de resultados con análisis** | Scripts: [performance/scenarios/](performance/scenarios/) (smoke, load, stress, spike y breakpoint)<br>Reporte: [docs/informe-k6.md](docs/informe-k6.md): [thresholds](docs/informe-k6.md#33-métricas-y-thresholds) · [resultados](docs/informe-k6.md#4-resultados) · [análisis](docs/informe-k6.md#5-análisis) · [recomendaciones](docs/informe-k6.md#6-recomendaciones)<br>Dashboards HTML y datos crudos: [performance/results/](performance/results/) |
 | 5 | **Workflow(s) CI/CD y evidencia de ejecuciones exitosas y fallidas** | Workflows: [ci.yml](.github/workflows/ci.yml) (6 Quality Gates y deploy) · [performance.yml](.github/workflows/performance.yml) (load programado, stress bajo demanda)<br>Evidencia: [ejecución aprobada](#pipeline-aprobado) · [ejecuciones bloqueadas (3 razones)](#bloqueos-tres-razones-distintas) · [rama protegida](#protección-de-la-rama-main) · [deploy verificado](#despliegue-continuo) · [historial en Actions](https://github.com/jchoqueb/qa_final/actions) |
 | 6 | **README con instrucciones para instalar, ejecutar pruebas y reproducir resultados** | Este archivo: [Instalación](#instalación) · [Ejecutar la aplicación](#ejecutar-la-aplicación) · [Ejecutar las pruebas](#ejecutar-las-pruebas) · [Reproducir rendimiento (k6)](#pruebas-de-rendimiento-k6) |
-| 7 | **Presentación o demostración técnica** | Presentación didáctica de 12 minutos: [docs/presentacion.md](docs/presentacion.md) · Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/) |
+| 7 | **Presentación o demostración técnica** | Presentación didáctica: [docs/presentacion.md](docs/presentacion.md) · Demo en línea: [qa-final.onrender.com](https://qa-final.onrender.com/) |
 
 Complementos: [registro de defectos](docs/defectos.md) (5 defectos, cada uno reproducido por una prueba) y [despliegue continuo verificado](#despliegue-continuo).
 
@@ -99,7 +99,7 @@ Las unitarias se limitan a la única pieza con lógica aislable y riesgo alto; e
 | [Test Strategy](docs/test-strategy.md) | Alcance, análisis de riesgos (FMEA), enfoque por nivel, herramientas, datos, criterios, Quality Gates, trazabilidad, resultados y conclusiones |
 | [Informe de rendimiento](docs/informe-k6.md) | Diseño de la carga, resultados, thresholds, cuellos de botella y recomendaciones |
 | [Registro de defectos](docs/defectos.md) | DEF-01 a DEF-05 con pasos, resultado esperado/obtenido, causa e impacto |
-| [Presentación técnica](docs/presentacion.md) | Explicación didáctica del trabajo completo en 12 minutos: problema, riesgos, niveles de prueba, rendimiento, pipeline y conclusión |
+| [Presentación técnica](docs/presentacion.md) | Explicación didáctica del trabajo completo: problema, riesgos, niveles de prueba, rendimiento, pipeline y conclusión |
 | [Guía para el revisor](#guía-para-el-revisor) | Los 7 entregables finales, dónde están y cada caso exigido |
 | [Evidencias](#evidencias) | Capturas del pipeline: ejecuciones aprobadas y bloqueadas, protección de rama y despliegue |
 
