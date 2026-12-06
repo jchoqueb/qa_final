@@ -1,6 +1,6 @@
 # Guion de la presentación técnica – Reserva360
 
-**Duración:** 14 minutos de exposición + preguntas.
+**Duración:** 14 minutos de exposición y preguntas.
 **Pregunta que guía la presentación:** *¿Reserva360 se puede liberar?*
 **Hilo conductor:** riesgo → prueba → Quality Gate → decisión de entrega.
 
@@ -12,7 +12,7 @@ Cada bloque indica qué mostrar, qué decir, el mensaje clave y la frase de tran
 
 | # | Bloque | Duración | Acumulado | Criterio de la rúbrica |
 |---|---|---|---|---|
-| 1 | Contexto y pregunta | 1 min | 1:00 | — |
+| 1 | Contexto y pregunta | 1 min | 1:00 | N/A |
 | 2 | Estrategia guiada por riesgos | 2 min | 3:00 | Test Strategy (15 %) |
 | 3 | Unitario, integración y contrato | 3 min | 6:00 | Integración (15 %) · Contrato (15 %) |
 | 4 | UI | 1,5 min | 7:30 | UI (15 %) |
@@ -33,17 +33,17 @@ Una diapositiva por idea; la evidencia se muestra en vivo o con las capturas de 
 
 | # | Título | Contenido | Visual |
 |---|---|---|---|
-| 1 | ¿Reserva360 se puede liberar? | Proyecto, autor, módulo | Título + URL de la demo |
+| 1 | ¿Reserva360 se puede liberar? | Proyecto, autor, módulo | Título y URL de la demo |
 | 2 | El sistema bajo prueba | 3 servicios; Booking depende de Inventory | Diagrama de arquitectura del README |
 | 3 | Riesgos primero | 9 riesgos FMEA (P × I × D); top 3: R-01 timeout (27), R-02 contrato (18), R-06 XSS (18) | Tabla RPN (§4.2) o mapa de calor (§4.5) |
-| 4 | Una prueba por cada riesgo | Niveles y responsabilidades; 69 pruebas automatizadas | Pirámide de §5 |
-| 5 | Unitario e integración | 10 unitarias (< 1 s, 100 % de cobertura del cliente) · 40 de integración con stub | Salida de `npm run test:unit` / `test:integration` |
+| 4 | Una prueba por cada riesgo | Niveles y responsabilidades; 30 pruebas automatizadas (69 casos) | Pirámide de §5 |
+| 5 | Unitario e integración | 7 unitarias (< 1 s, 100 % de cobertura del cliente) · 10 de integración con stub | Salida de `npm run test:unit` / `test:integration` |
 | 6 | Contratos | 6 interacciones Pact; 4 rupturas detectadas | Fragmento del pact JSON |
-| 7 | UI y el defecto más grave | 12 casos Playwright; DEF-05 XSS almacenado | Reporte de Playwright / UI-07 |
-| 8 | Rendimiento | 4 escenarios + breakpoint; 0 % errores en > 130 000 solicitudes | Dashboard de stress |
-| 9 | Encontramos el cuello de botella | Gateway al 100 % de CPU; ≈ 5× de latencia | `breakpoint-report.html` + tabla de recursos (`informe-k6.md` §4.7) |
-| 10 | El pipeline decide | 6 gates; 3 PR bloqueados por razones distintas | Grafo verde + grafos rojos (capturas 11, 04, 05, 06) |
-| 11 | Bloquear y desplegar | Protección de `main` + deploy a Render con smoke posterior | Capturas 07, 08c, 10 y 10c |
+| 7 | UI y el defecto más grave | 7 pruebas Playwright (12 casos); DEF-05 XSS almacenado | Reporte de Playwright / UI-07 |
+| 8 | Rendimiento | 4 escenarios y breakpoint; 0 % errores en > 130 000 solicitudes | Dashboard de stress |
+| 9 | Encontramos el cuello de botella | Gateway al 100 % de CPU; ≈ 5× de latencia | `breakpoint-report.html` y tabla de recursos (`informe-k6.md` §4.7) |
+| 10 | El pipeline decide | 6 gates; 3 PR bloqueados por razones distintas | Grafo verde y grafos rojos (capturas 11, 04, 05, 06) |
+| 11 | Bloquear y desplegar | Protección de `main` y deploy a Render con smoke posterior | Capturas 07, 08c, 10 y 10c |
 | 12 | Respuesta: hoy no | 5 defectos; recomendación y próximos pasos | Tabla de defectos |
 
 ---
@@ -117,8 +117,8 @@ npm run test:integration -- --verbose
 npm run test:contract
 ```
 
-- **Unitarias selectivas:** 10 pruebas en < 1 s, solo sobre el cliente HTTP de Booking (R-01, R-02, R-04), con 100 % de cobertura de ese módulo. Señalan la causa exacta de DEF-02 (sin timeout) y DEF-03 (JSON inválido después de bloquear la habitación). Corren en QG-1, antes que todo lo demás.
-- **Integración:** 40 pruebas en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas. Las aserciones verifican **efectos** en ambos servicios, no solo el código HTTP.
+- **Unitarias selectivas:** 7 pruebas (10 casos) en < 1 s, solo sobre el cliente HTTP de Booking (R-01, R-02, R-04), con 100 % de cobertura de ese módulo. Señalan la causa exacta de DEF-02 (sin timeout) y DEF-03 (JSON inválido después de bloquear la habitación). Corren en QG-1, antes que todo lo demás.
+- **Integración:** 10 pruebas (IT-01 a IT-10) con 40 casos en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas. Las aserciones verifican **efectos** en ambos servicios, no solo el código HTTP.
 - Concurrencia: 5 solicitudes simultáneas → exactamente una 201.
 - **Pact:** 6 contratos. El mock del consumidor se verifica contra el proveedor real; por eso no puede quedar desactualizado.
 - **Las pruebas también se probaron:** mutaciones intencionales del código. El mutante "ignorar la disponibilidad" solo lo detectó IT-10; las 6 mutaciones del cliente HTTP las detectaron las unitarias; los 4 cambios incompatibles del proveedor los detectó Pact.
@@ -131,7 +131,7 @@ npm run test:contract
 
 **Mostrar:** reporte de Playwright y el test de UI-07.
 
-- 12 casos en 7 escenarios: selectores accesibles (`getByLabel`, `getByRole`), Page Object, sin esperas fijas, datos restablecidos antes de cada prueba.
+- 7 pruebas con 12 casos: selectores accesibles (`getByLabel`, `getByRole`), Page Object, sin esperas fijas, datos restablecidos antes de cada prueba.
 - **DEF-05 – XSS almacenado (crítico):** un nombre con `<img onerror=…>` ejecuta código en el navegador de **todos** los usuarios que abran el listado.
 
 **Mensaje clave:** "La UI encontró el defecto más grave del proyecto, y ninguna prueba de API lo habría detectado: la API guarda el texto correctamente; el problema está en cómo el navegador lo muestra".
@@ -154,14 +154,14 @@ npm run test:contract
 
 ## 6. Pipeline, Quality Gates y despliegue (2,5 min)
 
-**Mostrar:** Actions → run verde (grafo + tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado → job Deploy → la demo en Render.
+**Mostrar:** Actions → run verde (grafo y tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado → job Deploy → la demo en Render.
 
-- **Orden por costo:** QG-1 (lint + unitarias, segundos) → integración y contrato en paralelo → UI → smoke de k6. El job **Quality Gate** consolida todo y es el check obligatorio de `main`.
+- **Orden por costo:** QG-1 (lint y unitarias, segundos) → integración y contrato en paralelo → UI → smoke de k6. El job **Quality Gate** consolida todo y es el check obligatorio de `main`.
 - **Tres bloqueos, tres razones distintas:**
   - PR #1 → integración (Booking acepta 31 noches).
   - PR #3 → contrato (Inventory renombra un campo; la integración muestra el impacto: se rechazan todas las reservas).
   - **PR #2 → todas las pruebas funcionales pasan, pero el smoke bloquea por rendimiento.**
-- **Protección de `main`:** PR obligatorio + `Quality Gate` requerido, sin excepción para administradores (captura 08c). En el PR #2 el botón *Merge* queda deshabilitado (captura 07); antes de la regla estaba disponible (captura 07a).
+- **Protección de `main`:** PR obligatorio y `Quality Gate` requerido, sin excepción para administradores (captura 08c). En el PR #2 el botón *Merge* queda deshabilitado (captura 07); antes de la regla estaba disponible (captura 07a).
 - **Despliegue continuo:** solo después del Quality Gate y solo en `main`, el pipeline despliega en Render. Luego, un smoke contra la URL pública confirma que **corre el mismo commit aprobado**, que responden la interfaz, el gateway, Inventory y Booking, y que los hooks de prueba **no** existen en el ambiente.
 - Artifacts en cada ejecución; load nocturno (QG-6); stress, spike y breakpoint bajo demanda.
 
@@ -173,7 +173,7 @@ npm run test:contract
 
 **Mostrar:** Test Strategy §12.5 y la tabla de defectos.
 
-- 69 pruebas automatizadas en verde y 5 defectos reales, todos anticipados por el análisis de riesgos.
+- 30 pruebas automatizadas (69 casos) en verde y 5 defectos reales, todos anticipados por el análisis de riesgos.
 - Cada nivel encontró algo que los demás no habrían detectado:
   - unitario → la causa exacta de DEF-02 y DEF-03;
   - integración → timeout e inconsistencia de estado;
@@ -191,7 +191,8 @@ npm run test:contract
 | Dato | Valor |
 |---|---|
 | Riesgos de producto | 9 (3 Críticos, 3 Altos, 2 Medios, 1 Bajo) · RPN máximo 27 (R-01) |
-| Pruebas automatizadas | 69 = 10 unitarias + 40 integración + 6 contrato + 1 verificación del proveedor + 12 UI |
+| Pruebas automatizadas | 30 pruebas = 7 unitarias + 10 integración + 6 contrato + 7 UI |
+| Casos de verificación | 69 = 10 + 40 + 6 + 1 + 12 (el 1 es la verificación del proveedor) |
 | Unitarias | < 1 s · 100 % de cobertura del cliente HTTP · 6/6 mutaciones detectadas |
 | Defectos | 5: DEF-05 crítico (XSS), DEF-02 y DEF-03 altos, DEF-04 medio, DEF-01 bajo |
 | Quality Gates | 6: QG-1 a QG-5 bloqueantes en cada PR; QG-6 (load) es una alerta después de integrar |
@@ -226,10 +227,13 @@ Para responder rápido a "¿dónde está…?":
 ### Estrategia y alcance
 
 **¿Por qué tan pocas pruebas unitarias?**
-Porque se aplicaron **solo donde aportan**: lógica aislable que mitiga un riesgo Crítico o Alto. La única pieza que cumple ambas condiciones es el cliente HTTP de Booking (R-01, R-02, R-04): 10 pruebas en menos de 1 s, con 100 % de cobertura del módulo y validadas con 6 mutaciones. El resto del riesgo está en la colaboración entre servicios, así que la base de la estrategia es integración y contrato (distribución *honeycomb*, habitual en microservicios). La validación de datos (R-05, riesgo Medio) se cubre desde la API con 14 casos inválidos y valores límite.
+Porque se aplicaron **solo donde aportan**: lógica aislable que mitiga un riesgo Crítico o Alto. La única pieza que cumple ambas condiciones es el cliente HTTP de Booking (R-01, R-02, R-04): 7 pruebas (10 casos) en menos de 1 s, con 100 % de cobertura del módulo y validadas con 6 mutaciones. El resto del riesgo está en la colaboración entre servicios, así que la base de la estrategia es integración y contrato (distribución *honeycomb*, habitual en microservicios). La validación de datos (R-05, riesgo Medio) se cubre desde la API con 14 casos inválidos y valores límite.
 
 **¿Qué aportan las unitarias que no aporte la integración?**
 Precisión y velocidad. IT-08 demuestra que Booking se cuelga si Inventory es lento; UT-06 señala la causa exacta: `fetch` sin `AbortSignal`. IT-06 demuestra que la habitación queda bloqueada; UT-07 muestra por qué: el cliente rechaza un cuerpo no JSON después de que Inventory ya reservó. Además, corren en QG-1 y dan feedback antes que cualquier otra suite.
+
+**¿No son demasiados casos de integración (40)?**
+Son **10 pruebas**, una por escenario de riesgo (IT-01 a IT-10). Los 40 casos salen de ejecutar algunas de ellas con varios datos: solo IT-04 aporta 18 (una tabla de 14 entradas inválidas, JSON inválido, los dos valores límite y DEF-04). Es *data-driven testing*: una misma prueba, muchos datos, sin duplicar código. Esos casos no son relleno: allí están 4 de los 5 defectos y el caso que detectó una mutación que ninguna otra prueba vio.
 
 **¿Cuál es la cobertura de código?**
 El cliente HTTP tiene 100 % de cobertura con las unitarias. No se fijó un porcentaje global como objetivo: las pruebas de integración ejecutan los servicios como procesos separados, y la métrica que guía la estrategia es la **cobertura de riesgos** (9/9 riesgos de producto con al menos una prueba). Además, la calidad de las pruebas se verificó con mutaciones, que es más exigente que la cobertura de líneas: una línea puede ejecutarse sin que ninguna aserción la verifique.
@@ -237,7 +241,7 @@ El cliente HTTP tiene 100 % de cobertura con las unitarias. No se fijó un porce
 **¿Modificaron la aplicación? ¿No era solo probarla?**
 Solo se hicieron cambios de **testabilidad y observabilidad**, sin alterar la lógica de negocio:
 1. Hooks `/__test/*` que existen únicamente con `TEST_MODE=true`; en modo normal responden 404.
-2. Extracción del cliente HTTP de Booking a `inventory-client.js`, verificada con las 40 pruebas de integración antes y después.
+2. Extracción del cliente HTTP de Booking a `inventory-client.js`, verificada con la suite de integración completa (40 casos) antes y después.
 3. Puerto del gateway configurable.
 4. `GET /api/version`, que informa el commit desplegado para verificar el deploy.
 

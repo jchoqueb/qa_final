@@ -50,8 +50,8 @@
 
 | Tipo de usuario | Proporción | Iteración | Think time |
 |---|---|---|---|
-| **Consulta** | 75 % de los VUs | `GET /api/inventory/rooms` (listado, como la pantalla inicial) + `GET /api/inventory/rooms/{id}/availability` | 1 s |
-| **Reserva** | 25 % de los VUs | `GET …/availability` de una habitación libre + `POST /api/bookings/bookings` | 5 s |
+| **Consulta** | 75 % de los VUs | `GET /api/inventory/rooms` (listado, como la pantalla inicial) y `GET /api/inventory/rooms/{id}/availability` | 1 s |
+| **Reserva** | 25 % de los VUs | `GET …/availability` de una habitación libre y `POST /api/bookings/bookings` | 5 s |
 | **Medición por salto** | 1 VU fijo | `GET /rooms/R101` vía gateway y directo a Inventory | 1 s |
 
 Todo el tráfico medido pasa por el **gateway** (puerto de entrada del navegador). La proporción consulta/reserva refleja que la navegación es mucho más frecuente que la conversión.
@@ -70,7 +70,7 @@ Todo el tráfico medido pasa por el **gateway** (puerto de entrada del navegador
 | `checks` | `rate > 99 %` | Corrección funcional de las respuestas |
 | `http_req_duration{flow:query}` | `p(95) < 800 ms` | Consultas GET |
 | `http_req_duration{flow:booking}` | `p(95) < 1500 ms` | Creación de reserva (POST) |
-| `booking_flow_duration` (Trend propia) | `p(95) < 1500 ms` | Flujo de reserva completo (GET + POST) |
+| `booking_flow_duration` (Trend propia) | `p(95) < 1500 ms` | Flujo de reserva completo (GET y POST) |
 
 **Métricas adicionales:** `http_reqs` (throughput), contadores propios de **conflictos 409** (error funcional), **errores 5xx/red** (saturación) y **dataset agotado** (límite del entorno), y la latencia **por salto** (`hop:gateway` frente a `hop:direct`).
 
@@ -96,7 +96,7 @@ Todo el tráfico medido pasa por el **gateway** (puerto de entrada del navegador
 | Load | 21 | 10 128 | 27,87 req/s | 0,00 % | 100 % | 301 | 0 | 0 |
 | Stress | 61 | 26 922 | 49,70 req/s | 0,00 % | 100 % | 797 | 0 | 0 |
 | Spike | 41 | 5 840 | 27,72 req/s | 0,00 % | 100 % | 166 | 0 | 0 |
-| Breakpoint | 50 | 81 602 | 226,51 req/s (pico ≈ 600) | 0,00 % | 100 % | — | 0 | 0 |
+| Breakpoint | 50 | 81 602 | 226,51 req/s (pico ≈ 600) | 0,00 % | 100 % | N/A | 0 | 0 |
 
 ### 4.2 Tiempos de respuesta (ms)
 
@@ -123,8 +123,8 @@ Todo el tráfico medido pasa por el **gateway** (puerto de entrada del navegador
 | `http_req_failed < 1 %` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `checks > 99 %` | ✅ | ✅ | ✅ | ✅ | ✅ |
 | p95 consultas < 800 ms | ✅ 26,5 | ✅ 22,3 | ✅ 18,5 | ✅ 14,9 | ✅ 7,8 |
-| p95 creación de reserva < 1500 ms | ✅ 121,5 | ✅ 19,1 | ✅ 18,8 | ✅ 12,0 | — |
-| p95 flujo de reserva < 1500 ms | ✅ 131,4 | ✅ 37,0 | ✅ 29,0 | ✅ 22,8 | — |
+| p95 creación de reserva < 1500 ms | ✅ 121,5 | ✅ 19,1 | ✅ 18,8 | ✅ 12,0 | N/A |
+| p95 flujo de reserva < 1500 ms | ✅ 131,4 | ✅ 37,0 | ✅ 29,0 | ✅ 22,8 | N/A |
 
 No hubo incumplimientos que explicar. Los umbrales son objetivos de laboratorio; que se cumplan con amplio margen en este entorno no implica que se cumplirían en producción (ver §2.2).
 
@@ -179,7 +179,7 @@ La regresión no produjo errores ni respuestas incorrectas, por lo que ninguna p
 
 Muestras de CPU y memoria de cada proceso (`server-resources*.csv`; CPU expresada como porcentaje de **un** núcleo).
 
-**Load + Stress + Spike** (≈ 19 min):
+**Load, Stress y Spike** (≈ 19 min):
 
 | Servicio | CPU total consumida | CPU pico | Memoria (mín. → máx.) |
 |---|---|---|---|

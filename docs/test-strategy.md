@@ -26,13 +26,13 @@ Reserva360 es una aplicación distribuida compuesta por tres procesos Node.js/Ex
 
 | Componente | Responsabilidad | Puerto |
 |---|---|---|
-| Frontend + Gateway | Sirve la interfaz web y enruta las solicitudes del navegador a los servicios | 3000 |
+| Frontend y Gateway | Sirve la interfaz web y enruta las solicitudes del navegador a los servicios | 3000 |
 | Inventory API | Habitaciones, disponibilidad y bloqueo de una habitación | 4001 |
 | Booking API | Valida y registra reservas; consume Inventory API | 4002 |
 
 ```mermaid
 flowchart LR
-    U[Navegador] -->|HTTP :3000| G[Gateway + Frontend]
+    U[Navegador] -->|HTTP :3000| G[Gateway y Frontend]
     G -->|/api/inventory/*| I[Inventory API :4001]
     G -->|/api/bookings/*| B[Booking API :4002]
     B -->|GET /rooms/:id/availability<br/>POST /rooms/:id/reserve| I
@@ -178,7 +178,7 @@ Las pruebas **detectan** los riesgos; no los eliminan. El riesgo residual indica
 | R-02 | Crítica | UT-01…UT-04, CT-01…CT-06 | QG-1, QG-3 | **Baja**: el gate impide integrar un cambio incompatible | Publicar contratos en un Pact Broker y usar `can-i-deploy` antes del despliegue |
 | R-06 | Crítica | UI-07 | QG-4 | **Alta** mientras no se corrija el código | Renderizar datos de usuario con `textContent` o escapado; política CSP |
 | R-04 | Alta | UT-07, IT-06 | QG-1, QG-2 | **Alta** mientras no se corrija el código | Compensación (liberar la habitación si falla el registro) u operación idempotente |
-| R-09 | Alta | Medición por salto en k6 (gateway frente a servicios directos) en PERF-02 y PERF-03 | — | **Media**: la medición externa permite aislar el salto lento | Logs estructurados con `requestId` y endpoint de métricas por servicio |
+| R-09 | Alta | Medición por salto en k6 (gateway frente a servicios directos) en PERF-02 y PERF-03 | N/A | **Media**: la medición externa permite aislar el salto lento | Logs estructurados con `requestId` y endpoint de métricas por servicio |
 | R-07 | Alta | PERF-01…PERF-05 | QG-5, QG-6 | **Media**: los thresholds detectan regresiones de rendimiento antes de integrar | Reutilizar conexiones (keep-alive) y reducir saltos HTTP en el flujo de reserva |
 | R-03 | Media | IT-01, IT-02, IT-07, IT-10, UI-02, UI-03, UI-05 | QG-2, QG-4 | **Baja**: prevenido por diseño y protegido por regresión | Mantener la operación de bloqueo atómica ante cambios de persistencia |
 | R-05 | Media | IT-04, UI-04 | QG-2, QG-4 | **Media** mientras no se unifiquen las reglas | Aplicar la misma regla en UI y API (longitud mínima y `trim`) |
@@ -202,12 +202,14 @@ La prioridad determina el orden de implementación y la profundidad de las prueb
 
 La distribución sigue el principio de la pirámide de pruebas: más verificaciones en los niveles rápidos y estables (unitario, integración, contrato) y menos, pero representativas, en los niveles costosos (UI, rendimiento). Como la aplicación tiene poca lógica aislable, la base es la integración (distribución tipo *honeycomb*, habitual en microservicios) y el nivel unitario se aplica de forma **selectiva**. Cada nivel tiene una responsabilidad explícita para **evitar duplicación**.
 
+**Terminología:** una **prueba** es un escenario identificado (UT-xx, IT-xx, CT-xx, UI-xx) que verifica un comportamiento ligado a un riesgo; un **caso** es cada ejecución concreta de esa prueba (por ejemplo, cada fila de una tabla de datos inválidos o cada valor límite). En total hay **30 pruebas** (7 unitarias, 10 de integración, 6 de contrato y 7 de UI) con **69 casos**. Los reportes JUnit y la tabla del Quality Gate cuentan casos.
+
 ```mermaid
 flowchart TB
-    P["Rendimiento (k6) · 4 escenarios + breakpoint<br/>¿Responde dentro de objetivo bajo carga?"]
-    U["UI (Playwright) · 7 escenarios / 12 casos<br/>¿El usuario completa los flujos críticos?"]
+    P["Rendimiento (k6) · 4 escenarios y breakpoint<br/>¿Responde dentro de objetivo bajo carga?"]
+    U["UI (Playwright) · 7 pruebas / 12 casos<br/>¿El usuario completa los flujos críticos?"]
     C["Contrato (Pact) · 6 interacciones<br/>¿Las interfaces entre servicios son compatibles?"]
-    I["Integración (Jest) · 10 escenarios / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
+    I["Integración (Jest) · 10 pruebas / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
     T["Unitario (Jest) · 7 pruebas / 10 casos<br/>¿El cliente HTTP maneja bien cada respuesta del proveedor?"]
     S["Análisis estático (ESLint)"]
     P --- U --- C --- I --- T --- S
@@ -225,8 +227,8 @@ flowchart TB
 |---|---|---|---|
 | UT-01 | `getAvailability` | `GET /rooms/:id/availability`; devuelve `{ok, status, body}` sin alterar el cuerpo | R-02 |
 | UT-02 | `reserveRoom` | `POST /rooms/:id/reserve` | R-02 |
-| UT-03 | Identificadores con caracteres de ruta (`../rooms`, `?`, espacios) — 3 casos | Se codifican: no pueden alterar la ruta del proveedor | R-02 |
-| UT-04 | Respuestas 404 y 409 del proveedor — 2 casos | No lanzan error; se conserva el cuerpo de error que Booking reenvía | R-02 |
+| UT-03 | Identificadores con caracteres de ruta (`../rooms`, `?`, espacios), 3 casos | Se codifican: no pueden alterar la ruta del proveedor | R-02 |
+| UT-04 | Respuestas 404 y 409 del proveedor, 2 casos | No lanzan error; se conserva el cuerpo de error que Booking reenvía | R-02 |
 | UT-05 | Fallo de red | La promesa se rechaza (Booking responde 503) | R-01 |
 | UT-06 | Límite de tiempo en cada llamada (DEF-02, `test.failing`) | Cada llamada a `fetch` define un `AbortSignal`; hoy no lo hace | R-01 |
 | UT-07 | Cuerpo que no es JSON con estado 200 | La promesa se rechaza: es la causa de DEF-03 (la habitación ya bloqueada no se libera) | R-04 |
@@ -263,7 +265,7 @@ flowchart TB
 
 **Herramienta:** Pact (contratos dirigidos por el consumidor).
 - **Consumidor:** se ejercita el cliente HTTP real de Booking (`src/inventory-client.js`) contra el mock server de Pact; si el cliente no realiza exactamente la solicitud declarada, la prueba falla. Las 6 interacciones generan el contrato `pacts/BookingAPI-InventoryAPI.json` (Pact Specification v3).
-- **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (40/40 antes y después, incluidos los 4 defectos conocidos).
+- **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (los 40 casos aprobados antes y después, incluidos los 4 defectos conocidos).
 - **Proveedor:** el pact se verifica contra Inventory real. Los *provider states* se preparan con el hook `POST /__test/reset`.
 - Se usan **matchers de tipo y formato** (`string` para identificadores y mensajes; `regex` para fechas ISO-8601 y `Content-Type`), de modo que el contrato valida estructura y tipos sin acoplarse a valores concretos. Los valores de los que depende la lógica del consumidor (`available`, `reserved`, `status`, códigos de error y de estado HTTP) se fijan con valores exactos.
 
@@ -341,13 +343,13 @@ La demostración se repitió en el pipeline con el PR #3, que renombra `availabl
 | Herramienta | Uso | Justificación técnica |
 |---|---|---|
 | **Jest** | Runner de pruebas unitarias, de integración y de contrato | Estándar en Node.js; permite cuatro *projects* independientes (unitario, integración, consumidor, proveedor) con una única configuración; dobles de prueba nativos (`jest.spyOn`); reporte JUnit para CI |
-| **Fetch nativo de Node** | Cliente HTTP en las pruebas | Disponible en Node 20+, sin dependencias adicionales; los servicios se prueban como procesos reales |
+| **Fetch nativo de Node** | Cliente HTTP en las pruebas | Disponible en Node 20 o superior, sin dependencias adicionales; los servicios se prueban como procesos reales |
 | **Pact JS** | Pruebas de contrato | Referencia en contratos dirigidos por el consumidor; genera contratos versionables y verifica al proveedor real con *provider states*; matchers de tipo y formato |
 | **Playwright** | Pruebas UI E2E | Espera automática (evita esperas fijas), selectores accesibles, arranque del servidor integrado (`webServer`), trazas y reporte HTML |
 | **k6** | Pruebas de rendimiento | Scripts versionables en JavaScript, thresholds que devuelven código de salida distinto de cero (utilizables como Quality Gate), métricas por *tags* |
 | **ESLint** | Análisis estático | La aplicación no tiene etapa de compilación; el análisis estático actúa como validación previa a las pruebas |
 | **GitHub Actions** | Pipeline CI/CD | Integrado con el repositorio, dependencias entre jobs (`needs`) como Quality Gates, artifacts para evidencias |
-| **npm ci + package-lock.json** | Instalación de dependencias | Instalación reproducible y determinista; falla si `package.json` y el lockfile divergen |
+| **npm ci y package-lock.json** | Instalación de dependencias | Instalación reproducible y determinista; falla si `package.json` y el lockfile divergen |
 
 ---
 
@@ -437,20 +439,20 @@ El estado vive en memoria y es compartido: solo existen dos habitaciones disponi
 | **QG-4** UI | 100 % de escenarios aprobados | PR, push a `main` | Sí | R-01, R-03, R-05, R-06 |
 | **QG-5** Smoke de rendimiento | `http_req_failed < 1 %` · `checks > 99 %` · p95 consulta < 800 ms · p95 reserva < 1500 ms | PR, push a `main` | Sí | R-07 |
 | **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | No: alerta posterior a la integración (falla el workflow de rendimiento) | R-07, R-09 |
-| **Deploy + smoke posterior** | Quality Gate aprobado; después, la URL pública ejecuta el commit aprobado y responden interfaz, gateway, Inventory y Booking, sin hooks de prueba | Solo push a `main` | Falla el workflow si el ambiente no queda operativo | Configuración del ambiente desplegado |
+| **Deploy y smoke posterior** | Quality Gate aprobado; después, la URL pública ejecuta el commit aprobado y responden interfaz, gateway, Inventory y Booking, sin hooks de prueba | Solo push a `main` | Falla el workflow si el ambiente no queda operativo | Configuración del ambiente desplegado |
 
 **Implementación:** QG-1 a QG-5 y el deploy están en [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); QG-6 y los escenarios bajo demanda (stress, spike, breakpoint) en [`.github/workflows/performance.yml`](../.github/workflows/performance.yml).
 
 ```mermaid
 flowchart LR
-    V[QG-1 Validación + unitarias] --> IT[QG-2 Integración]
+    V[QG-1 Validación y unitarias] --> IT[QG-2 Integración]
     V --> CC[QG-3 Contrato consumidor]
     CC -->|pact| CP[QG-3 Contrato proveedor]
     IT --> UI[QG-4 UI]
     CP --> UI
     UI --> PS[QG-5 Smoke k6]
     PS --> QG{Quality Gate}
-    QG -->|solo push a main| D[Deploy a Render + smoke]
+    QG -->|solo push a main| D[Deploy a Render y smoke]
 ```
 
 El job **Quality Gate** consolida el resultado de todos los controles y publica una tabla resumen en cada ejecución. La protección de la rama `main` lo exige como check obligatorio, de modo que un PR no puede integrarse si cualquier control falla. Integración y contrato se ejecutan en paralelo; UI espera a ambos y el smoke de rendimiento se ejecuta al final, porque medir el rendimiento de un sistema funcionalmente roto no aporta información.
@@ -487,15 +489,15 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 | Riesgo | RPN · Prioridad | Unitario | Integración | Contrato | UI | Rendimiento | Gate | Residual |
 |---|---|---|---|---|---|---|---|---|
-| R-01 Proveedor lento o caído | 27 · Crítica | UT-05, UT-06 | IT-05, IT-08, IT-09 | — | UI-06 | PERF-03 | QG-1, QG-2, QG-4 | Crítica |
-| R-02 Ruptura de contrato | 18 · Crítica | UT-01…UT-04 | IT-03 | CT-01…CT-06 | — | — | QG-1, QG-3 | Baja |
-| R-06 XSS almacenado | 18 · Crítica | — (se manifiesta en el DOM: nivel UI) | — | — | UI-07 | — | QG-4 | Alta |
-| R-04 Estado inconsistente | 12 · Alta | UT-07 | IT-06 | — | — | — | QG-1, QG-2 | Alta |
-| R-09 Falta de observabilidad | 12 · Alta | — | — | — | — | PERF-02, PERF-03 (medición por salto) | QG-6 | Media |
-| R-07 Degradación bajo carga | 12 · Alta | — | — | — | — | PERF-01…PERF-05 | QG-5, QG-6 | Media |
-| R-03 Doble reserva | 9 · Media | — | IT-01, IT-02, IT-07, IT-10 | — | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
-| R-05 Validación inconsistente | 6 · Media | — | IT-04 | — | UI-04 | — | QG-2, QG-4 | Media |
-| R-08 Enrutamiento del gateway | 4 · Baja | — | IT-09 | — | — | — | QG-2 | Baja |
+| R-01 Proveedor lento o caído | 27 · Crítica | UT-05, UT-06 | IT-05, IT-08, IT-09 | N/A | UI-06 | PERF-03 | QG-1, QG-2, QG-4 | Crítica |
+| R-02 Ruptura de contrato | 18 · Crítica | UT-01…UT-04 | IT-03 | CT-01…CT-06 | N/A | N/A | QG-1, QG-3 | Baja |
+| R-06 XSS almacenado | 18 · Crítica | N/A (se manifiesta en el DOM: nivel UI) | N/A | N/A | UI-07 | N/A | QG-4 | Alta |
+| R-04 Estado inconsistente | 12 · Alta | UT-07 | IT-06 | N/A | N/A | N/A | QG-1, QG-2 | Alta |
+| R-09 Falta de observabilidad | 12 · Alta | N/A | N/A | N/A | N/A | PERF-02, PERF-03 (medición por salto) | QG-6 | Media |
+| R-07 Degradación bajo carga | 12 · Alta | N/A | N/A | N/A | N/A | PERF-01…PERF-05 | QG-5, QG-6 | Media |
+| R-03 Doble reserva | 9 · Media | N/A | IT-01, IT-02, IT-07, IT-10 | N/A | UI-02, UI-03, UI-05 | PERF-02, PERF-03 | QG-2, QG-4 | Baja |
+| R-05 Validación inconsistente | 6 · Media | N/A | IT-04 | N/A | UI-04 | N/A | QG-2, QG-4 | Media |
+| R-08 Enrutamiento del gateway | 4 · Baja | N/A | IT-09 | N/A | N/A | N/A | QG-2 | Baja |
 | RP-01 Pruebas no deterministas _(proyecto)_ | Alta | Sin estado (doble de `fetch`) | Reset en todas | Provider states | Reset en todas | Seed en `setup()` | Tasa de inestabilidad | Baja |
 
 ---
@@ -506,13 +508,13 @@ Resultados de la ejecución final, en local y en el pipeline de GitHub Actions: 
 
 ### 12.1 Resumen de ejecución
 
-| Suite | Total | Aprobadas | Fallidas | Evidencia |
-|---|---|---|---|---|
-| Unitario | 10 | 10 (incluye 1 defecto conocido con `test.failing`) | 0 | `artifacts/junit/unit-results.xml` |
-| Integración | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
-| Contrato | 6 contratos (consumidor) + verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
-| UI | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
-| Rendimiento (smoke/load/stress/spike + breakpoint) | 5 escenarios | 5 (todos los thresholds cumplidos; 0 % errores en > 130 000 solicitudes) | 0 | [`informe-k6.md`](informe-k6.md), `performance/results/` |
+| Suite | Pruebas | Casos | Aprobados | Fallidos | Evidencia |
+|---|---|---|---|---|---|
+| Unitario | 7 (UT-01…UT-07) | 10 | 10 (incluye 1 defecto conocido con `test.failing`) | 0 | `artifacts/junit/unit-results.xml` |
+| Integración | 10 (IT-01…IT-10) | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
+| Contrato | 6 (CT-01…CT-06) | 6 interacciones y la verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
+| UI | 7 (UI-01…UI-07) | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
+| Rendimiento (smoke, load, stress, spike y breakpoint) | 5 escenarios (PERF-01…PERF-05) | N/A | 5 (todos los thresholds cumplidos; 0 % errores en > 130 000 solicitudes) | 0 | [`informe-k6.md`](informe-k6.md), `performance/results/` |
 
 ### 12.2 Defectos identificados
 
@@ -534,11 +536,11 @@ Se verificó que cada gate bloquea efectivamente la entrega mediante pull reques
 
 | Ejecución | Cambio introducido | Resultado del pipeline | Gate que bloqueó |
 |---|---|---|---|
-| Push a `main` | — | ✅ 8/8 jobs aprobados, 7 artifacts publicados | — |
-| Push a `main` (PR #9) | Deploy continuo a Render | ✅ 8/8 jobs; QG-1 con 10 pruebas unitarias; deploy verificado: la URL pública ejecuta el commit aprobado (`d168b0f`) | — |
+| Push a `main` | N/A | ✅ 8/8 jobs aprobados, 7 artifacts publicados | N/A |
+| Push a `main` (PR #9) | Deploy continuo a Render | ✅ 8/8 jobs; QG-1 con las pruebas unitarias (10 casos); deploy verificado: la URL pública ejecuta el commit aprobado (`d168b0f`) | N/A |
 | [PR #1](https://github.com/jchoqueb/qa_final/pull/1) `demo/falla-integracion` | Booking acepta 31 noches | ❌ Integración falla (IT-04); UI, smoke y deploy omitidos | QG-2 |
 | [PR #3](https://github.com/jchoqueb/qa_final/pull/3) `demo/rompe-contrato` | Inventory renombra `available` → `isAvailable` | ❌ Verificación del proveedor falla ("missing key: available") y 6 pruebas de integración fallan | QG-3 (y QG-2) |
-| [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | +2 s al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
+| [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | 2 s adicionales al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
 
 El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las funcionalidades sean correctas.
 
@@ -550,7 +552,7 @@ El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las 
 
 | Criterio | Resultado |
 |---|---|
-| 100 % de pruebas unitarias, de integración, contrato y UI aprobadas o con fallos documentados como defectos conocidos | ✅ 69 pruebas aprobadas (10 + 40 + 6 + 1 + 12); 5 defectos documentados con prueba ejecutable |
+| 100 % de pruebas unitarias, de integración, contrato y UI aprobadas o con fallos documentados como defectos conocidos | ✅ 30 pruebas aprobadas (7 + 10 + 6 + 7), con 69 casos (10 + 40 + 6 + 1 + 12); 5 defectos documentados con prueba ejecutable |
 | Thresholds del smoke de rendimiento cumplidos | ✅ 5/5 (local y CI) |
 | Riesgos Críticos y Altos con al menos una prueba ejecutada | ✅ 6/6 (y 9/9 del total de riesgos de producto) |
 | Ningún defecto crítico abierto sin análisis y decisión documentada | ✅ DEF-05 (crítico) analizado en `defectos.md`; decisión: abierto por estar fuera del alcance de desarrollo, **bloqueante para un despliegue productivo** |
