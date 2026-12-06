@@ -516,7 +516,9 @@ Se verificó que cada gate bloquea efectivamente la entrega mediante pull reques
 | [PR #3](https://github.com/jchoqueb/qa_final/pull/3) `demo/rompe-contrato` | Inventory renombra `available` → `isAvailable` | ❌ Verificación del proveedor falla ("missing key: available") y 6 pruebas de integración fallan | QG-3 (y QG-2) |
 | [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | +2 s al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
 
-El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las funcionalidades sean correctas. Ejecuciones: [GitHub Actions](https://github.com/jchoqueb/qa_final/actions). Capturas: [`evidencias/`](evidencias/).
+El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las funcionalidades sean correctas.
+
+**Protección de rama:** `main` exige pull request, el check `Quality Gate` en verde y no admite excepciones para administradores. Con la regla activa, el PR #2 muestra el botón *Merge pull request* deshabilitado (captura `07-pr2-merge-bloqueado.png`); la configuración está en las capturas `08a`–`08d`. Ejecuciones: [GitHub Actions](https://github.com/jchoqueb/qa_final/actions). Capturas: [`evidencias/`](evidencias/).
 
 ### 12.4 Evaluación de los criterios de salida (§9.2)
 
