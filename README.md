@@ -11,22 +11,92 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 
 ---
 
+## Guía para el revisor
+
+Esta sección reúne en un solo lugar dónde verificar cada criterio de la rúbrica y cada caso exigido por el enunciado.
+
+**Recorrido sugerido (≈ 15 minutos):**
+1. [Resultados en una mirada](#resultados-en-una-mirada) y [niveles de prueba](#niveles-de-prueba), en este README.
+2. Test Strategy: [riesgos priorizados (§4)](docs/test-strategy.md#4-análisis-de-riesgos) y [matriz de trazabilidad (§11)](docs/test-strategy.md#11-matriz-de-trazabilidad).
+3. [Evidencias del pipeline](#evidencias): ejecución aprobada, los [tres bloqueos](#bloqueos-tres-razones-distintas) y la [rama protegida](#protección-de-la-rama-main).
+4. Informe k6: [resultados (§4)](docs/informe-k6.md#4-resultados) y [análisis (§5)](docs/informe-k6.md#5-análisis).
+5. Opcional: [ejecutar las pruebas](#ejecutar-las-pruebas) (`npm ci`, `npx playwright install chromium`, `npm test`; ≈ 1 min) o abrir la [demo en línea](https://qa-final.onrender.com/).
+
+### Rúbrica → evidencia
+
+| Criterio (peso) | Qué se entrega | Dónde verificarlo |
+|---|---|---|
+| **Test Strategy y riesgos** (15 %) | 9 riesgos FMEA priorizados con mitigación y riesgo residual; criterios de entrada, salida, suspensión y reanudación; Quality Gates y métricas | [Test Strategy](docs/test-strategy.md): [§4 riesgos](docs/test-strategy.md#4-análisis-de-riesgos) · [§5 niveles](docs/test-strategy.md#5-enfoque-por-nivel-de-prueba) · [§9 criterios](docs/test-strategy.md#9-criterios-de-entrada-salida-suspensión-y-reanudación) · [§10 gates](docs/test-strategy.md#10-quality-gates-y-métricas) · [§11 trazabilidad](docs/test-strategy.md#11-matriz-de-trazabilidad) |
+| **Integración** (15 %) | 10 pruebas (IT-01…IT-10, 40 casos) con servicios reales y stub de Inventory; incluye concurrencia | [tests/integration/](tests/integration/) · [Test Strategy §5.1](docs/test-strategy.md#51-integración) |
+| **Contrato** (15 %) | 6 contratos Pact (CT-01…CT-06) verificados contra el proveedor real en el pipeline | [tests/contract/](tests/contract/) · [pacts/](pacts/) · [Test Strategy §5.2](docs/test-strategy.md#52-contrato) |
+| **UI** (15 %) | 7 pruebas Playwright (UI-01…UI-07, 12 casos) con Page Object y selectores accesibles | [tests/ui/](tests/ui/) · [Test Strategy §5.3](docs/test-strategy.md#53-interfaz-de-usuario) |
+| **Rendimiento k6** (20 %) | Smoke, Load, Stress, Spike + Breakpoint; thresholds; resultados, gráficas, cuello de botella y recomendaciones | [performance/scenarios/](performance/scenarios/) · [Informe k6](docs/informe-k6.md) · [dashboards y resultados](performance/results/) |
+| **CI/CD y Quality Gates** (15 %) | 6 gates, artifacts, ejecuciones aprobadas y bloqueadas, rama protegida y deploy verificado | [ci.yml](.github/workflows/ci.yml) · [performance.yml](.github/workflows/performance.yml) · [Evidencias](#evidencias) · [Actions](https://github.com/jchoqueb/qa_final/actions) |
+| **Documentación y demostración** (5 %) | README, registro de defectos y guion de la presentación | [Instalación](#instalación) · [Defectos](docs/defectos.md) · [Guion](docs/presentacion.md) |
+
+Pruebas adicionales a lo exigido: [7 pruebas unitarias](tests/unit/) del cliente HTTP (riesgos Críticos y Altos) y [despliegue continuo verificado](#despliegue-continuo).
+
+### Casos exigidos por el enunciado → prueba
+
+| Enunciado | Caso exigido | Prueba | Archivo |
+|---|---|---|---|
+| 5.2 Integración | Reserva exitosa | IT-01 | [booking-inventory.test.js](tests/integration/booking-inventory.test.js) |
+| | Habitación no disponible | IT-02 | [booking-inventory.test.js](tests/integration/booking-inventory.test.js) |
+| | Habitación inexistente | IT-03 | [booking-inventory.test.js](tests/integration/booking-inventory.test.js) |
+| | Datos inválidos sin invocar Inventory | IT-04 | [booking-inventory-failures.test.js](tests/integration/booking-inventory-failures.test.js) |
+| | Fallo de Inventory API | IT-05 | [booking-inventory-failures.test.js](tests/integration/booking-inventory-failures.test.js) |
+| | *Valorado:* concurrencia y doble intento | IT-07, IT-01 | [booking-inventory.test.js](tests/integration/booking-inventory.test.js) |
+| 5.3 Contrato | Disponibilidad exitosa (200) | CT-01, CT-02 | [consumidor](tests/contract/consumer/booking-inventory.pact.test.js) · [proveedor](tests/contract/provider/inventory.pact.verify.test.js) |
+| | Habitación inexistente (404) | CT-03 | ídem |
+| | Conflicto al reservar (409) | CT-05 | ídem |
+| | Reserva de inventario exitosa (200) | CT-04 | ídem |
+| | Estructura estable del error del proveedor | CT-06 | ídem |
+| 5.4 UI | Carga y muestra habitaciones | UI-01 | [reserva360.spec.js](tests/ui/reserva360.spec.js) |
+| | Habitación no disponible no seleccionable | UI-02 | ídem |
+| | Reserva válida con confirmación | UI-03 | ídem |
+| | Validación de solicitud inválida | UI-04 | ídem |
+| | Estado y listado tras reservar | UI-05 | ídem |
+| 5.5 k6 | Smoke · Load · Stress · Spike | PERF-01…04 | [smoke](performance/scenarios/smoke.js) · [load](performance/scenarios/load.js) · [stress](performance/scenarios/stress.js) · [spike](performance/scenarios/spike.js) |
+| | Thresholds y métricas exigidas | QG-5 | [Informe §3.3](docs/informe-k6.md#33-métricas-y-thresholds) |
+| 5.6 CI/CD | PR y push a `main`; suites; Quality Gates; artifacts | QG-1…QG-5 | [ci.yml](.github/workflows/ci.yml) |
+| | Smoke en PR · load en `main`/programado · stress bajo demanda | QG-5, QG-6 | [ci.yml](.github/workflows/ci.yml) · [performance.yml](.github/workflows/performance.yml) |
+| | Deploy solo tras superar los controles | Deploy | [Despliegue continuo](#despliegue-continuo) |
+| 6 Entregables | Evidencia de ejecuciones exitosas y fallidas | PR #1, #2, #3 | [Evidencias](#evidencias) |
+
+---
+
 ## Resultados en una mirada
 
-| Nivel | Herramienta | Pruebas | Resultado |
+| Nivel | Herramienta | Pruebas (casos) | Resultado |
 |---|---|---|---|
-| Unitario (solo riesgos Críticos y Altos) | Jest | 10 (7 escenarios) | ✅ 10/10 en < 1 s |
-| Integración Booking ↔ Inventory | Jest | 40 (10 escenarios) | ✅ 40/40 |
-| Contrato consumidor/proveedor | Pact | 6 contratos + verificación del proveedor | ✅ 6/6 · ✅ proveedor |
-| UI end-to-end | Playwright | 12 (7 escenarios) | ✅ 12/12 |
+| Unitario (solo riesgos Críticos y Altos) | Jest | 7 (10 casos) | ✅ todas aprobadas en < 1 s |
+| Integración Booking ↔ Inventory | Jest | 10 (40 casos) | ✅ todas aprobadas |
+| Contrato consumidor/proveedor | Pact | 6 interacciones + verificación del proveedor | ✅ contrato verificado |
+| UI end-to-end | Playwright | 7 (12 casos) | ✅ todas aprobadas |
 | Rendimiento | k6 | Smoke, Load, Stress, Spike + Breakpoint | ✅ todos los thresholds · 0 % errores en > 130 000 solicitudes |
 | Pipeline CI/CD | GitHub Actions | 6 Quality Gates + deploy | ✅ bloqueo verificado ante fallos funcionales, de contrato y de rendimiento · rama protegida · deploy verificado en Render |
+
+**Una prueba = un escenario identificado** (UT-xx, IT-xx, CT-xx, UI-xx); los **casos** son sus ejecuciones concretas (por ejemplo, cada fila de una tabla de datos inválidos). En total: **30 pruebas y 69 casos**. Los reportes JUnit y la tabla del Quality Gate cuentan casos.
 
 **5 defectos reales encontrados**, entre ellos un **XSS almacenado (crítico)** y la **falta de timeout entre servicios**. Detalle en [docs/defectos.md](docs/defectos.md).
 
 **Cuello de botella identificado:** el gateway (saturación de CPU desde ≈ 200–250 req/s; multiplica por ≈ 5 la latencia de una consulta). Detalle en [docs/informe-k6.md](docs/informe-k6.md).
 
 **Recomendación:** no liberar a producción hasta corregir DEF-05, DEF-02 y DEF-03; escalar el gateway y paginar el listado de habitaciones.
+
+---
+
+## Niveles de prueba
+
+| Nivel | Qué verifica | Ejemplo | Dónde |
+|---|---|---|---|
+| **Unitario** (selectivo) | El cliente HTTP de Booking hacia Inventory, aislado con `fetch` simulado: solo lógica de riesgo Crítico o Alto | UT-06: ninguna llamada define timeout (DEF-02) | [tests/unit/](tests/unit/) |
+| **Integración** | Booking e Inventory como procesos reales (o con un stub de Inventory para simular caídas, latencia y respuestas corruptas) | IT-07: de 5 reservas simultáneas, solo una se confirma | [tests/integration/](tests/integration/) |
+| **Contrato** | Que Inventory cumple lo que Booking espera de su API (Pact) | CT-01: para R101 responde `available: true` y `checkedAt` con formato ISO-8601 | [tests/contract/](tests/contract/) |
+| **UI** | Los flujos del usuario en el navegador (Playwright) | UI-07: un nombre con HTML se ejecuta como código (DEF-05) | [tests/ui/](tests/ui/) |
+| **Rendimiento** | Latencia, errores y throughput bajo carga (k6) | Breakpoint: el gateway satura la CPU antes que los servicios | [performance/](performance/) |
+
+Las unitarias se limitan a la única pieza con lógica aislable y riesgo alto; el resto del riesgo está en la colaboración entre servicios, por eso la base de la estrategia es la integración y el contrato ([Test Strategy §5](docs/test-strategy.md#5-enfoque-por-nivel-de-prueba)).
 
 ---
 
@@ -38,6 +108,7 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 | [Informe de rendimiento](docs/informe-k6.md) | Diseño de la carga, resultados, thresholds, cuellos de botella y recomendaciones |
 | [Registro de defectos](docs/defectos.md) | DEF-01 a DEF-05 con pasos, resultado esperado/obtenido, causa e impacto |
 | [Guion de la presentación](docs/presentacion.md) | Agenda con tiempos, diapositivas sugeridas, guion por bloque, cifras clave y preguntas frecuentes |
+| [Guía para el revisor](#guía-para-el-revisor) | Dónde verificar cada criterio de la rúbrica y cada caso exigido |
 | [Evidencias](#evidencias) | Capturas del pipeline: ejecuciones aprobadas y bloqueadas, protección de rama y despliegue |
 
 ---
@@ -95,10 +166,10 @@ Las suites de integración, contrato y UI **levantan los servicios automáticame
 | Comando | Qué ejecuta | Duración aprox. |
 |---|---|---|
 | `npm run validate` | Análisis estático (ESLint) | 5 s |
-| `npm run test:unit` | 10 pruebas unitarias del cliente Booking → Inventory | 1 s |
-| `npm run test:integration` | 40 pruebas de integración | 10 s |
+| `npm run test:unit` | 7 pruebas unitarias (10 casos) del cliente Booking → Inventory | 1 s |
+| `npm run test:integration` | 10 pruebas de integración (40 casos) | 10 s |
 | `npm run test:contract` | Pact: genera el contrato (consumidor) y lo verifica (proveedor) | 10 s |
-| `npm run test:ui` | 12 pruebas UI con Playwright | 25 s |
+| `npm run test:ui` | 7 pruebas UI (12 casos) con Playwright | 25 s |
 | `npm test` | Unitario + integración + contrato + UI | 50 s |
 
 **Reportes generados:**
@@ -177,7 +248,7 @@ Los PR #1, #2 y #3 son demostraciones con defectos intencionales y se cerraron s
 
 ### Pipeline aprobado
 
-Los 8 jobs en verde: QG-1 con las 10 pruebas unitarias, integración y contrato en paralelo, UI, smoke de k6, Quality Gate y deploy a Render.
+Los 8 jobs en verde: QG-1 con las pruebas unitarias, integración y contrato en paralelo, UI, smoke de k6, Quality Gate y deploy a Render.
 
 ![Pipeline en main con deploy a Render](docs/evidencias/10-deploy-render-grafo.png)
 
@@ -251,8 +322,8 @@ El primer run de la lista (*Reserva360 Performance #4: Scheduled*) es la ejecuci
 ├── public/                      Frontend
 ├── tests/
 │   ├── support/                 Gestión de procesos, stub de Inventory, cliente HTTP
-│   ├── unit/                    Jest: 10 pruebas (cliente HTTP, riesgos Críticos y Altos)
-│   ├── integration/             Jest: 40 pruebas
+│   ├── unit/                    Jest: 7 pruebas / 10 casos (cliente HTTP, riesgos Críticos y Altos)
+│   ├── integration/             Jest: 10 pruebas / 40 casos
 │   ├── contract/consumer|provider  Pact
 │   └── ui/                      Playwright: fixtures (Page Object) y escenarios
 ├── performance/

@@ -202,12 +202,14 @@ La prioridad determina el orden de implementación y la profundidad de las prueb
 
 La distribución sigue el principio de la pirámide de pruebas: más verificaciones en los niveles rápidos y estables (unitario, integración, contrato) y menos, pero representativas, en los niveles costosos (UI, rendimiento). Como la aplicación tiene poca lógica aislable, la base es la integración (distribución tipo *honeycomb*, habitual en microservicios) y el nivel unitario se aplica de forma **selectiva**. Cada nivel tiene una responsabilidad explícita para **evitar duplicación**.
 
+**Terminología:** una **prueba** es un escenario identificado (UT-xx, IT-xx, CT-xx, UI-xx) que verifica un comportamiento ligado a un riesgo; un **caso** es cada ejecución concreta de esa prueba (por ejemplo, cada fila de una tabla de datos inválidos o cada valor límite). En total hay **30 pruebas** (7 unitarias, 10 de integración, 6 de contrato y 7 de UI) con **69 casos**. Los reportes JUnit y la tabla del Quality Gate cuentan casos.
+
 ```mermaid
 flowchart TB
     P["Rendimiento (k6) · 4 escenarios + breakpoint<br/>¿Responde dentro de objetivo bajo carga?"]
-    U["UI (Playwright) · 7 escenarios / 12 casos<br/>¿El usuario completa los flujos críticos?"]
+    U["UI (Playwright) · 7 pruebas / 12 casos<br/>¿El usuario completa los flujos críticos?"]
     C["Contrato (Pact) · 6 interacciones<br/>¿Las interfaces entre servicios son compatibles?"]
-    I["Integración (Jest) · 10 escenarios / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
+    I["Integración (Jest) · 10 pruebas / 40 casos<br/>¿Booking e Inventory colaboran correctamente?"]
     T["Unitario (Jest) · 7 pruebas / 10 casos<br/>¿El cliente HTTP maneja bien cada respuesta del proveedor?"]
     S["Análisis estático (ESLint)"]
     P --- U --- C --- I --- T --- S
@@ -263,7 +265,7 @@ flowchart TB
 
 **Herramienta:** Pact (contratos dirigidos por el consumidor).
 - **Consumidor:** se ejercita el cliente HTTP real de Booking (`src/inventory-client.js`) contra el mock server de Pact; si el cliente no realiza exactamente la solicitud declarada, la prueba falla. Las 6 interacciones generan el contrato `pacts/BookingAPI-InventoryAPI.json` (Pact Specification v3).
-- **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (40/40 antes y después, incluidos los 4 defectos conocidos).
+- **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (los 40 casos aprobados antes y después, incluidos los 4 defectos conocidos).
 - **Proveedor:** el pact se verifica contra Inventory real. Los *provider states* se preparan con el hook `POST /__test/reset`.
 - Se usan **matchers de tipo y formato** (`string` para identificadores y mensajes; `regex` para fechas ISO-8601 y `Content-Type`), de modo que el contrato valida estructura y tipos sin acoplarse a valores concretos. Los valores de los que depende la lógica del consumidor (`available`, `reserved`, `status`, códigos de error y de estado HTTP) se fijan con valores exactos.
 
@@ -506,13 +508,13 @@ Resultados de la ejecución final, en local y en el pipeline de GitHub Actions: 
 
 ### 12.1 Resumen de ejecución
 
-| Suite | Total | Aprobadas | Fallidas | Evidencia |
-|---|---|---|---|---|
-| Unitario | 10 | 10 (incluye 1 defecto conocido con `test.failing`) | 0 | `artifacts/junit/unit-results.xml` |
-| Integración | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
-| Contrato | 6 contratos (consumidor) + verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
-| UI | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
-| Rendimiento (smoke/load/stress/spike + breakpoint) | 5 escenarios | 5 (todos los thresholds cumplidos; 0 % errores en > 130 000 solicitudes) | 0 | [`informe-k6.md`](informe-k6.md), `performance/results/` |
+| Suite | Pruebas | Casos | Aprobados | Fallidos | Evidencia |
+|---|---|---|---|---|---|
+| Unitario | 7 (UT-01…UT-07) | 10 | 10 (incluye 1 defecto conocido con `test.failing`) | 0 | `artifacts/junit/unit-results.xml` |
+| Integración | 10 (IT-01…IT-10) | 40 | 40 (incluye 4 defectos conocidos con `test.failing`) | 0 | `artifacts/junit/integration-results.xml` |
+| Contrato | 6 (CT-01…CT-06) | 6 interacciones + verificación del proveedor | 6 + 1 | 0 | `artifacts/junit/contract-*-results.xml`, `pacts/BookingAPI-InventoryAPI.json` |
+| UI | 7 (UI-01…UI-07) | 12 | 12 (incluye 1 defecto conocido con `test.fail`) | 0 | `artifacts/junit/ui-results.xml`, `playwright-report/` |
+| Rendimiento (smoke/load/stress/spike + breakpoint) | 5 escenarios (PERF-01…PERF-05) | — | 5 (todos los thresholds cumplidos; 0 % errores en > 130 000 solicitudes) | 0 | [`informe-k6.md`](informe-k6.md), `performance/results/` |
 
 ### 12.2 Defectos identificados
 
@@ -535,7 +537,7 @@ Se verificó que cada gate bloquea efectivamente la entrega mediante pull reques
 | Ejecución | Cambio introducido | Resultado del pipeline | Gate que bloqueó |
 |---|---|---|---|
 | Push a `main` | — | ✅ 8/8 jobs aprobados, 7 artifacts publicados | — |
-| Push a `main` (PR #9) | Deploy continuo a Render | ✅ 8/8 jobs; QG-1 con 10 pruebas unitarias; deploy verificado: la URL pública ejecuta el commit aprobado (`d168b0f`) | — |
+| Push a `main` (PR #9) | Deploy continuo a Render | ✅ 8/8 jobs; QG-1 con las pruebas unitarias (10 casos); deploy verificado: la URL pública ejecuta el commit aprobado (`d168b0f`) | — |
 | [PR #1](https://github.com/jchoqueb/qa_final/pull/1) `demo/falla-integracion` | Booking acepta 31 noches | ❌ Integración falla (IT-04); UI, smoke y deploy omitidos | QG-2 |
 | [PR #3](https://github.com/jchoqueb/qa_final/pull/3) `demo/rompe-contrato` | Inventory renombra `available` → `isAvailable` | ❌ Verificación del proveedor falla ("missing key: available") y 6 pruebas de integración fallan | QG-3 (y QG-2) |
 | [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | +2 s al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
@@ -550,7 +552,7 @@ El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las 
 
 | Criterio | Resultado |
 |---|---|
-| 100 % de pruebas unitarias, de integración, contrato y UI aprobadas o con fallos documentados como defectos conocidos | ✅ 69 pruebas aprobadas (10 + 40 + 6 + 1 + 12); 5 defectos documentados con prueba ejecutable |
+| 100 % de pruebas unitarias, de integración, contrato y UI aprobadas o con fallos documentados como defectos conocidos | ✅ 30 pruebas aprobadas (7 + 10 + 6 + 7), con 69 casos (10 + 40 + 6 + 1 + 12); 5 defectos documentados con prueba ejecutable |
 | Thresholds del smoke de rendimiento cumplidos | ✅ 5/5 (local y CI) |
 | Riesgos Críticos y Altos con al menos una prueba ejecutada | ✅ 6/6 (y 9/9 del total de riesgos de producto) |
 | Ningún defecto crítico abierto sin análisis y decisión documentada | ✅ DEF-05 (crítico) analizado en `defectos.md`; decisión: abierto por estar fuera del alcance de desarrollo, **bloqueante para un despliegue productivo** |
