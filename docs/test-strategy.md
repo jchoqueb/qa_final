@@ -533,13 +533,16 @@ Se verificó que cada gate bloquea efectivamente la entrega mediante pull reques
 | Ejecución | Cambio introducido | Resultado del pipeline | Gate que bloqueó |
 |---|---|---|---|
 | Push a `main` | — | ✅ 8/8 jobs aprobados, 7 artifacts publicados | — |
+| Push a `main` (PR #9) | Deploy continuo a Render | ✅ 8/8 jobs; QG-1 con 10 pruebas unitarias; deploy verificado: la URL pública ejecuta el commit aprobado (`d168b0f`) | — |
 | [PR #1](https://github.com/jchoqueb/qa_final/pull/1) `demo/falla-integracion` | Booking acepta 31 noches | ❌ Integración falla (IT-04); UI, smoke y deploy omitidos | QG-2 |
 | [PR #3](https://github.com/jchoqueb/qa_final/pull/3) `demo/rompe-contrato` | Inventory renombra `available` → `isAvailable` | ❌ Verificación del proveedor falla ("missing key: available") y 6 pruebas de integración fallan | QG-3 (y QG-2) |
 | [PR #2](https://github.com/jchoqueb/qa_final/pull/2) `demo/regresion-rendimiento` | +2 s al registrar una reserva | ✅ Integración, contrato y UI · ❌ smoke: p95 del flujo de reserva ≈ 2,1 s > 1,5 s | QG-5 |
 
 El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las funcionalidades sean correctas.
 
-**Protección de rama:** `main` exige pull request, el check `Quality Gate` en verde y no admite excepciones para administradores. Con la regla activa, el PR #2 muestra el botón *Merge pull request* deshabilitado (captura `07-pr2-merge-bloqueado.png`); la configuración está en las capturas `08a`–`08d`. Ejecuciones: [GitHub Actions](https://github.com/jchoqueb/qa_final/actions). Capturas: [`evidencias/`](evidencias/).
+**Protección de rama:** `main` exige pull request, el check `Quality Gate` en verde y no admite excepciones para administradores. Con la regla activa, el PR #2 muestra el botón *Merge pull request* deshabilitado (captura `07-pr2-merge-bloqueado.png`); la configuración está en las capturas `08a`–`08d`.
+
+**Despliegue:** el job de deploy solo corre en `main` tras el Quality Gate (en los PR se omite, captura `10a`). En la ejecución del PR #9, Render pasó a ejecutar el commit aprobado y el smoke posterior verificó interfaz, gateway, Inventory, Booking y la ausencia de hooks de prueba (capturas `10` y `10c`). La validación de configuración del job también se comprobó en la práctica: una variable mal configurada hizo fallar el deploy en lugar de reportarlo como exitoso. Ejecuciones: [GitHub Actions](https://github.com/jchoqueb/qa_final/actions). Capturas: [`evidencias/`](evidencias/).
 
 ### 12.4 Evaluación de los criterios de salida (§9.2)
 
