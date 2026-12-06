@@ -159,9 +159,39 @@ flowchart LR
 | [#3](https://github.com/jchoqueb/qa_final/pull/3) | Inventory renombra `available` | QG-3 Contrato |
 | [#2](https://github.com/jchoqueb/qa_final/pull/2) | +2 s al registrar una reserva | QG-5 Smoke k6 (las suites funcionales pasan) |
 
-![Ejecuciones del pipeline](docs/evidencias/01-actions-ejecuciones.png)
+![Ejecuciones del pipeline](docs/evidencias/01b-actions-ejecuciones-con-programado.png)
+
+El primer run (*Reserva360 Performance #4: Scheduled*) es la ejecución nocturna automática del escenario Load.
+
+**Pipeline aprobado** (push a `main`): los 8 jobs en verde; integración y contrato en paralelo.
 
 ![Grafo del pipeline aprobado](docs/evidencias/02-pipeline-verde-grafo.png)
+
+![Quality Gate aprobado](docs/evidencias/03-quality-gate-aprobado.png)
+
+**PR #1 – fallo funcional:** QG-2 Integración falla; UI, smoke y deploy se omiten.
+
+![PR #1: falla la integración](docs/evidencias/04-pr1-falla-integracion-grafo.png)
+
+![PR #1: tabla del Quality Gate](docs/evidencias/04b-pr1-quality-gate-resumen.png)
+
+**PR #3 – ruptura de contrato:** falla la verificación del proveedor (QG-3) y también la integración, porque Booking deja de entender la respuesta de Inventory.
+
+![PR #3: falla el contrato](docs/evidencias/05-pr3-rompe-contrato-grafo.png)
+
+![PR #3: tabla del Quality Gate](docs/evidencias/05b-pr3-quality-gate-resumen.png)
+
+**PR #2 – regresión de rendimiento:** validación, integración, contrato y UI pasan; **solo el smoke de k6 (QG-5) falla** y el Quality Gate bloquea el cambio.
+
+![PR #2: falla el smoke de rendimiento](docs/evidencias/06-pr2-regresion-rendimiento-grafo.png)
+
+Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero la creación de reserva sube a p95 ≈ 2,04 s y se incumplen los dos thresholds del flujo de reserva:
+
+![PR #2: thresholds incumplidos en el smoke](docs/evidencias/06b-pr2-smoke-falla.png)
+
+**Load en CI** (workflow `Reserva360 Performance`, push a `main`): 5/5 thresholds cumplidos.
+
+![Load en CI](docs/evidencias/09-ci-load-resumen.png)
 
 ---
 
