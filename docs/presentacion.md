@@ -1,6 +1,6 @@
 # Guion de la presentación técnica – Reserva360
 
-**Duración:** 14 minutos de exposición + preguntas.
+**Duración:** 14 minutos de exposición y preguntas.
 **Pregunta que guía la presentación:** *¿Reserva360 se puede liberar?*
 **Hilo conductor:** riesgo → prueba → Quality Gate → decisión de entrega.
 
@@ -12,7 +12,7 @@ Cada bloque indica qué mostrar, qué decir, el mensaje clave y la frase de tran
 
 | # | Bloque | Duración | Acumulado | Criterio de la rúbrica |
 |---|---|---|---|---|
-| 1 | Contexto y pregunta | 1 min | 1:00 | — |
+| 1 | Contexto y pregunta | 1 min | 1:00 | N/A |
 | 2 | Estrategia guiada por riesgos | 2 min | 3:00 | Test Strategy (15 %) |
 | 3 | Unitario, integración y contrato | 3 min | 6:00 | Integración (15 %) · Contrato (15 %) |
 | 4 | UI | 1,5 min | 7:30 | UI (15 %) |
@@ -33,17 +33,17 @@ Una diapositiva por idea; la evidencia se muestra en vivo o con las capturas de 
 
 | # | Título | Contenido | Visual |
 |---|---|---|---|
-| 1 | ¿Reserva360 se puede liberar? | Proyecto, autor, módulo | Título + URL de la demo |
+| 1 | ¿Reserva360 se puede liberar? | Proyecto, autor, módulo | Título y URL de la demo |
 | 2 | El sistema bajo prueba | 3 servicios; Booking depende de Inventory | Diagrama de arquitectura del README |
 | 3 | Riesgos primero | 9 riesgos FMEA (P × I × D); top 3: R-01 timeout (27), R-02 contrato (18), R-06 XSS (18) | Tabla RPN (§4.2) o mapa de calor (§4.5) |
 | 4 | Una prueba por cada riesgo | Niveles y responsabilidades; 30 pruebas automatizadas (69 casos) | Pirámide de §5 |
 | 5 | Unitario e integración | 7 unitarias (< 1 s, 100 % de cobertura del cliente) · 10 de integración con stub | Salida de `npm run test:unit` / `test:integration` |
 | 6 | Contratos | 6 interacciones Pact; 4 rupturas detectadas | Fragmento del pact JSON |
 | 7 | UI y el defecto más grave | 7 pruebas Playwright (12 casos); DEF-05 XSS almacenado | Reporte de Playwright / UI-07 |
-| 8 | Rendimiento | 4 escenarios + breakpoint; 0 % errores en > 130 000 solicitudes | Dashboard de stress |
-| 9 | Encontramos el cuello de botella | Gateway al 100 % de CPU; ≈ 5× de latencia | `breakpoint-report.html` + tabla de recursos (`informe-k6.md` §4.7) |
-| 10 | El pipeline decide | 6 gates; 3 PR bloqueados por razones distintas | Grafo verde + grafos rojos (capturas 11, 04, 05, 06) |
-| 11 | Bloquear y desplegar | Protección de `main` + deploy a Render con smoke posterior | Capturas 07, 08c, 10 y 10c |
+| 8 | Rendimiento | 4 escenarios y breakpoint; 0 % errores en > 130 000 solicitudes | Dashboard de stress |
+| 9 | Encontramos el cuello de botella | Gateway al 100 % de CPU; ≈ 5× de latencia | `breakpoint-report.html` y tabla de recursos (`informe-k6.md` §4.7) |
+| 10 | El pipeline decide | 6 gates; 3 PR bloqueados por razones distintas | Grafo verde y grafos rojos (capturas 11, 04, 05, 06) |
+| 11 | Bloquear y desplegar | Protección de `main` y deploy a Render con smoke posterior | Capturas 07, 08c, 10 y 10c |
 | 12 | Respuesta: hoy no | 5 defectos; recomendación y próximos pasos | Tabla de defectos |
 
 ---
@@ -154,14 +154,14 @@ npm run test:contract
 
 ## 6. Pipeline, Quality Gates y despliegue (2,5 min)
 
-**Mostrar:** Actions → run verde (grafo + tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado → job Deploy → la demo en Render.
+**Mostrar:** Actions → run verde (grafo y tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado → job Deploy → la demo en Render.
 
-- **Orden por costo:** QG-1 (lint + unitarias, segundos) → integración y contrato en paralelo → UI → smoke de k6. El job **Quality Gate** consolida todo y es el check obligatorio de `main`.
+- **Orden por costo:** QG-1 (lint y unitarias, segundos) → integración y contrato en paralelo → UI → smoke de k6. El job **Quality Gate** consolida todo y es el check obligatorio de `main`.
 - **Tres bloqueos, tres razones distintas:**
   - PR #1 → integración (Booking acepta 31 noches).
   - PR #3 → contrato (Inventory renombra un campo; la integración muestra el impacto: se rechazan todas las reservas).
   - **PR #2 → todas las pruebas funcionales pasan, pero el smoke bloquea por rendimiento.**
-- **Protección de `main`:** PR obligatorio + `Quality Gate` requerido, sin excepción para administradores (captura 08c). En el PR #2 el botón *Merge* queda deshabilitado (captura 07); antes de la regla estaba disponible (captura 07a).
+- **Protección de `main`:** PR obligatorio y `Quality Gate` requerido, sin excepción para administradores (captura 08c). En el PR #2 el botón *Merge* queda deshabilitado (captura 07); antes de la regla estaba disponible (captura 07a).
 - **Despliegue continuo:** solo después del Quality Gate y solo en `main`, el pipeline despliega en Render. Luego, un smoke contra la URL pública confirma que **corre el mismo commit aprobado**, que responden la interfaz, el gateway, Inventory y Booking, y que los hooks de prueba **no** existen en el ambiente.
 - Artifacts en cada ejecución; load nocturno (QG-6); stress, spike y breakpoint bajo demanda.
 
@@ -192,7 +192,7 @@ npm run test:contract
 |---|---|
 | Riesgos de producto | 9 (3 Críticos, 3 Altos, 2 Medios, 1 Bajo) · RPN máximo 27 (R-01) |
 | Pruebas automatizadas | 30 pruebas = 7 unitarias + 10 integración + 6 contrato + 7 UI |
-| Casos de verificación | 69 = 10 + 40 + 6 (+ 1 verificación del proveedor) + 12 |
+| Casos de verificación | 69 = 10 + 40 + 6 + 1 + 12 (el 1 es la verificación del proveedor) |
 | Unitarias | < 1 s · 100 % de cobertura del cliente HTTP · 6/6 mutaciones detectadas |
 | Defectos | 5: DEF-05 crítico (XSS), DEF-02 y DEF-03 altos, DEF-04 medio, DEF-01 bajo |
 | Quality Gates | 6: QG-1 a QG-5 bloqueantes en cada PR; QG-6 (load) es una alerta después de integrar |
