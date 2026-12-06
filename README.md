@@ -211,6 +211,20 @@ Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero l
 
 ![PR #2: merge bloqueado](docs/evidencias/07-pr2-merge-bloqueado.png)
 
+**Despliegue continuo a Render:** en `main`, después del Quality Gate, el job *Deploy · demo (Render)* ordena el despliegue y verifica la URL pública. Render ejecuta exactamente el commit aprobado (`GET /api/version`).
+
+![Pipeline en main con deploy a Render](docs/evidencias/10-deploy-render-grafo.png)
+
+En un pull request el deploy se omite por diseño: nada sin integrar llega al ambiente.
+
+![PR #6: deploy omitido en el pull request](docs/evidencias/10a-pr6-deploy-omitido-en-pr.png)
+
+![Demo desplegada en Render](docs/evidencias/10c-demo-render.png)
+
+**Quality Gate con pruebas unitarias:** QG-1 incluye las 10 pruebas unitarias; 69 pruebas automatizadas en total.
+
+![Quality Gate con unitarias](docs/evidencias/11-quality-gate-con-unitarias.png)
+
 ---
 
 ## Estructura del repositorio
