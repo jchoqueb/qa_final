@@ -7,6 +7,8 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 
 **Autor:** Juan Choque Baldiviezo
 
+**Demo en línea:** [qa-final.onrender.com](https://qa-final.onrender.com/). Se despliega automáticamente desde `main` solo cuando el Quality Gate aprueba (plan gratuito: la primera carga puede tardar ≈ 1 min en despertar).
+
 ---
 
 ## Resultados en una mirada
@@ -135,7 +137,7 @@ flowchart LR
     CP --> UI
     UI --> PS[QG-5 Smoke k6]
     PS --> QG{Quality Gate}
-    QG -->|solo push a main| D[Deploy opcional]
+    QG -->|solo push a main| D[Deploy a Render + smoke]
 ```
 
 | Gate | Condición |
@@ -148,7 +150,7 @@ flowchart LR
 
 - El job **Quality Gate** consolida los resultados, publica una tabla en el resumen de la ejecución y es el **check obligatorio** de la rama `main`.
 - Cada job publica sus reportes como **artifacts** (JUnit, pact, reporte Playwright con trazas, resultados k6, log de la aplicación).
-- **Deploy:** preparado para un ambiente de demostración (secreto `RENDER_DEPLOY_HOOK`); sin el secreto se omite con un aviso.
+- **Deploy continuo:** en cada push a `main` que aprueba el Quality Gate, el pipeline ordena el despliegue a Render mediante un *deploy hook* (secreto `RENDER_DEPLOY_HOOK`; Auto-Deploy de Render desactivado). Luego, [scripts/post-deploy-smoke.js](scripts/post-deploy-smoke.js) espera a que la URL pública ejecute **el mismo commit** (`/api/version`) y verifica la interfaz, el gateway, Inventory, Booking y que los hooks `/__test/*` **no** existan en el ambiente.
 - [.github/workflows/performance.yml](.github/workflows/performance.yml): **Load** en cada push a `main` y todas las noches; **Stress, Spike y Breakpoint** bajo demanda (*Actions → Reserva360 Performance → Run workflow*).
 
 **Evidencia de bloqueo** (pull requests de demostración, cerrados sin integrar):
@@ -261,7 +263,7 @@ Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero l
 | POST | `/bookings` | `{customerName, roomId, nights (1-30)}` → 201 `CONFIRMED`. Errores: 400 `VALIDATION_ERROR`, 404 `ROOM_NOT_FOUND`, 409 `ROOM_UNAVAILABLE`, 503 `INVENTORY_SERVICE_UNAVAILABLE` |
 
 ### Gateway (:3000)
-`GET /api/health` · `/api/inventory/rooms[/:id[/availability|/reserve]]` · `/api/bookings/bookings`
+`GET /api/health` · `GET /api/version` (commit desplegado) · `/api/inventory/rooms[/:id[/availability|/reserve]]` · `/api/bookings/bookings`
 
 ### Hooks de prueba (solo `TEST_MODE=true`)
 `POST /__test/reset` (Inventory y Booking) · `POST /__test/seed {"count": N}` (Inventory)

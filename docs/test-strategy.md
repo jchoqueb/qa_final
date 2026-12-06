@@ -337,7 +337,7 @@ La misma demostración se repetirá en el pipeline mediante un pull request con 
 |---|---|---|
 | **Local (desarrollo)** | Desarrollo y ejecución de todas las suites, incluido stress/spike | Windows 11 · Node.js 24 · `npm run start:test` |
 | **CI (GitHub Actions)** | Ejecución automática en PR y en `main` | `ubuntu-latest` · Node.js 22 LTS · Chromium de Playwright · k6 |
-| **Demo (opcional)** | Despliegue posterior a los Quality Gates | Solo desde `main` tras superar todos los controles; **sin** `TEST_MODE` |
+| **Demo (Render)** | Despliegue continuo posterior a los Quality Gates · [qa-final.onrender.com](https://qa-final.onrender.com/) | Solo desde `main` tras superar todos los controles; **sin** `TEST_MODE`; plan gratuito (se suspende por inactividad) |
 
 **Puertos:** Gateway 3000 (configurable con `PORT`), Inventory 4001, Booking 4002.
 
@@ -417,7 +417,7 @@ El estado vive en memoria y es compartido: solo existen dos habitaciones disponi
 | **QG-4** UI | 100 % de escenarios aprobados | PR, push a `main` | Sí | R-01, R-03, R-05, R-06 |
 | **QG-5** Smoke de rendimiento | `http_req_failed < 1 %` · `checks > 99 %` · p95 consulta < 800 ms · p95 reserva < 1500 ms | PR, push a `main` | Sí | R-07 |
 | **QG-6** Load | Mismos thresholds bajo carga de 20 VUs | Push a `main`, programado | No: alerta posterior a la integración (falla el workflow de rendimiento) | R-07, R-09 |
-| **Deploy** | Depende de QG-1…QG-5 | Solo push a `main` | — | — |
+| **Deploy + smoke posterior** | Quality Gate aprobado; después, la URL pública ejecuta el commit aprobado y responden interfaz, gateway, Inventory y Booking, sin hooks de prueba | Solo push a `main` | Falla el workflow si el ambiente no queda operativo | Configuración del ambiente desplegado |
 
 **Implementación:** QG-1 a QG-5 y el deploy están en [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); QG-6 y los escenarios bajo demanda (stress, spike, breakpoint) en [`.github/workflows/performance.yml`](../.github/workflows/performance.yml).
 
@@ -430,7 +430,7 @@ flowchart LR
     CP --> UI
     UI --> PS[QG-5 Smoke k6]
     PS --> QG{Quality Gate}
-    QG -->|solo push a main| D[Deploy opcional]
+    QG -->|solo push a main| D[Deploy a Render + smoke]
 ```
 
 El job **Quality Gate** consolida el resultado de todos los controles y publica una tabla resumen en cada ejecución. La protección de la rama `main` lo exige como check obligatorio, de modo que un PR no puede integrarse si cualquier control falla. Integración y contrato se ejecutan en paralelo; UI espera a ambos y el smoke de rendimiento se ejecuta al final, porque medir el rendimiento de un sistema funcionalmente roto no aporta información.
