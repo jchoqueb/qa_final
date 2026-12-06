@@ -1,57 +1,98 @@
 # Guion de la presentación técnica – Reserva360
 
-Duración objetivo: **12–15 minutos** de exposición + preguntas. Cada bloque indica qué mostrar, qué decir y el mensaje clave.
+**Duración:** 14 minutos de exposición + preguntas.
+**Pregunta que guía la presentación:** *¿Reserva360 se puede liberar?*
+**Hilo conductor:** riesgo → prueba → Quality Gate → decisión de entrega.
+
+Cada bloque indica qué mostrar, qué decir, el mensaje clave y la frase de transición al bloque siguiente.
+
+---
 
 ## Agenda y tiempos
 
 | # | Bloque | Duración | Acumulado | Criterio de la rúbrica |
 |---|---|---|---|---|
-| 1 | Contexto y objetivo | 1 min | 1:00 | — |
-| 2 | Análisis de riesgos | 2 min | 3:00 | Test Strategy (15 %) |
+| 1 | Contexto y pregunta | 1 min | 1:00 | — |
+| 2 | Estrategia guiada por riesgos | 2 min | 3:00 | Test Strategy (15 %) |
 | 3 | Unitario, integración y contrato | 3 min | 6:00 | Integración (15 %) · Contrato (15 %) |
 | 4 | UI | 1,5 min | 7:30 | UI (15 %) |
 | 5 | Rendimiento | 3 min | 10:30 | k6 (20 %) |
-| 6 | Pipeline y Quality Gates | 2,5 min | 13:00 | CI/CD (15 %) |
-| 7 | Conclusiones | 1 min | 14:00 | README y presentación (5 %) |
+| 6 | Pipeline, Quality Gates y despliegue | 2,5 min | 13:00 | CI/CD (15 %) |
+| 7 | Conclusiones y recomendación | 1 min | 14:00 | README y presentación (5 %) |
 
-Si el tiempo se acorta, recortar primero el bloque 4 (mostrar solo UI-07) y la ejecución en vivo del bloque 3 (usar la salida ya ejecutada). **No recortar el bloque 5**: es el de mayor peso.
-
-## Preparación previa
-
-**El día anterior**
-- [ ] `npm ci` y `npx playwright install chromium` ejecutados.
-- [ ] `npm test` completo en verde; además genera `playwright-report` para mostrarlo.
-- [ ] Badges del README en verde y los PR #1, #2 y #3 cerrados sin merge.
-- [ ] Ensayo cronometrado al menos una vez.
-
-**Antes de empezar**
-- [ ] Pestañas abiertas, en este orden:
-  1. README en GitHub (arquitectura).
-  2. `docs/test-strategy.md` §4.2.
-  3. `performance/results/stress-report.html` y `breakpoint-report.html`.
-  4. *Actions* (run verde).
-  5. PR #1, PR #3 y PR #2.
-  6. *Settings → Branches* (regla de `main`).
-  7. PR #4 (cambio integrado por el flujo protegido).
-- [ ] Ejecutar una vez `npm run test:integration` para "calentar" (la primera ejecución es más lenta).
-- [ ] Terminal en la carpeta del proyecto, letra grande y notificaciones silenciadas.
-- [ ] Las demos en vivo (`test:integration`, `test:contract`, `test:ui`) usan puertos propios y no necesitan el puerto 3000. Solo `npm start` lo usa.
-- [ ] Plan B: si falla la red o el equipo, usar las capturas de `docs/evidencias/` y los resúmenes de `performance/results/`.
+**Si el tiempo se acorta:**
+1. En el bloque 4, mostrar solo UI-07.
+2. En el bloque 3, mostrar la salida ya ejecutada en lugar de correr las pruebas en vivo.
+3. **No recortar el bloque 5:** es el de mayor peso en la rúbrica.
 
 ---
 
-## 1. Contexto y objetivo (1 min)
+## Diapositivas sugeridas
+
+Una diapositiva por idea; la evidencia se muestra en vivo o con las capturas de `docs/evidencias/`.
+
+| # | Título | Contenido | Visual |
+|---|---|---|---|
+| 1 | ¿Reserva360 se puede liberar? | Proyecto, autor, módulo | Título + URL de la demo |
+| 2 | El sistema bajo prueba | 3 servicios; Booking depende de Inventory | Diagrama de arquitectura del README |
+| 3 | Riesgos primero | 9 riesgos FMEA (P × I × D); top 3: R-01 timeout (27), R-02 contrato (18), R-06 XSS (18) | Tabla RPN (§4.2) o mapa de calor (§4.5) |
+| 4 | Una prueba por cada riesgo | Niveles y responsabilidades; 69 pruebas automatizadas | Pirámide de §5 |
+| 5 | Unitario e integración | 10 unitarias (< 1 s, 100 % de cobertura del cliente) · 40 de integración con stub | Salida de `npm run test:unit` / `test:integration` |
+| 6 | Contratos | 6 interacciones Pact; 4 rupturas detectadas | Fragmento del pact JSON |
+| 7 | UI y el defecto más grave | 12 casos Playwright; DEF-05 XSS almacenado | Reporte de Playwright / UI-07 |
+| 8 | Rendimiento | 4 escenarios + breakpoint; 0 % errores en > 130 000 solicitudes | Dashboard de stress |
+| 9 | Encontramos el cuello de botella | Gateway al 100 % de CPU; ≈ 5× de latencia | `breakpoint-report.html` + tabla de recursos (`informe-k6.md` §4.7) |
+| 10 | El pipeline decide | 6 gates; 3 PR bloqueados por razones distintas | Grafo verde + grafos rojos (capturas 11, 04, 05, 06) |
+| 11 | Bloquear y desplegar | Protección de `main` + deploy a Render con smoke posterior | Capturas 07, 08c, 10 y 10c |
+| 12 | Respuesta: hoy no | 5 defectos; recomendación y próximos pasos | Tabla de defectos |
+
+---
+
+## Preparación
+
+**El día anterior**
+- [ ] `npm ci` y `npx playwright install chromium` ejecutados.
+- [ ] `npm test` completo en verde (además genera `playwright-report`).
+- [ ] Badges del README en verde; PR #1, #2 y #3 cerrados sin merge.
+- [ ] El último run de `main` muestra el job **Deploy · demo (Render)** en verde.
+- [ ] Ensayo cronometrado en voz alta al menos una vez.
+
+**30 minutos antes**
+- [ ] Abrir https://qa-final.onrender.com/ para **despertar** el servicio (plan gratuito: tarda ≈ 1 min tras inactividad).
+- [ ] Ejecutar una vez `npm run test:unit` y `npm run test:integration` para "calentar".
+- [ ] Pestañas abiertas, en el orden de la exposición:
+  1. README en GitHub (arquitectura).
+  2. `docs/test-strategy.md` §4.2 y §5.
+  3. `playwright-report` (`npx playwright show-report`).
+  4. `performance/results/stress-report.html` y `breakpoint-report.html`.
+  5. *Actions*: run verde de `main` (con el job Deploy).
+  6. PR #1, PR #3 y PR #2.
+  7. *Settings → Branches* (regla de `main`).
+  8. La demo en Render.
+- [ ] Terminal en la carpeta del proyecto, letra grande, notificaciones silenciadas.
+
+**Plan B**
+- Sin red: capturas de `docs/evidencias/` y resúmenes de `performance/results/`.
+- Falla una demo en vivo: mostrar el reporte JUnit del artifact del run verde.
+- Render no despierta a tiempo: capturas 10 (job Deploy en verde) y 10c (la app desplegada).
+- Las demos locales usan puertos propios y no necesitan el puerto 3000.
+
+---
+
+## 1. Contexto y pregunta (1 min)
 
 **Mostrar:** diagrama de arquitectura del README.
 
-**Frase de apertura:** "Reserva360 tiene tres servicios y una dependencia crítica: si Inventory falla o cambia su API, Booking deja de funcionar. Nuestro trabajo no fue desarrollar, sino responder con evidencia una pregunta: ¿esta aplicación se puede liberar?"
+**Decir:** "Reserva360 tiene tres servicios y una dependencia crítica: si Inventory falla o cambia su API, Booking deja de funcionar. Nuestro trabajo no fue desarrollar, sino responder con evidencia una pregunta: **¿esta aplicación se puede liberar?**"
 
-- Reserva360: tres servicios Node.js (Gateway, Inventory, Booking); Booking depende de Inventory.
-- Reto: **evaluar la calidad en cuatro niveles** y automatizar la decisión de entrega.
+- Tres servicios Node.js: Gateway, Inventory y Booking; Booking llama a Inventory dos veces por reserva.
+- Reto: evaluar la calidad en cinco niveles (unitario, integración, contrato, UI y rendimiento) y **automatizar la decisión de entrega**.
 
 **Mensaje clave:** "Diseñamos una estrategia guiada por riesgos y la convertimos en un pipeline que bloquea la entrega cuando la calidad no se cumple".
 
-## 2. Análisis de riesgos (2 min)
+**Transición:** "Para decidir qué probar, empezamos por lo que podía salir mal".
+
+## 2. Estrategia guiada por riesgos (2 min)
 
 **Mostrar:** Test Strategy §4.2 (tabla RPN) y §4.4 (riesgo residual).
 
@@ -60,12 +101,15 @@ Si el tiempo se acorta, recortar primero el bloque 4 (mostrar solo UI-07) y la e
 - La detectabilidad desempata: una ruptura de contrato o un XSS son invisibles sin pruebas automatizadas.
 - Revisión honesta de R-03 (doble reserva): bajó a Media porque Inventory revalida de forma atómica.
 - Separación entre riesgos de **producto** y del **proyecto de pruebas**.
+- Cada nivel tiene una responsabilidad explícita para no duplicar pruebas (pirámide de §5).
 
-**Mensaje clave:** "Cada prueba existe porque mitiga un riesgo; la trazabilidad está en la §11".
+**Mensaje clave:** "Cada prueba existe porque mitiga un riesgo; la trazabilidad completa está en la §11".
+
+**Transición:** "Veamos cómo se probó la colaboración entre servicios, que es donde se concentra el riesgo".
 
 ## 3. Unitario, integración y contrato (3 min)
 
-**Mostrar:** `tests/integration/booking-inventory-failures.test.js` (stub) y la ejecución en vivo:
+**Mostrar:** la ejecución en vivo y `tests/integration/booking-inventory-failures.test.js` (stub).
 
 ```bash
 npm run test:unit -- --verbose
@@ -73,61 +117,72 @@ npm run test:integration -- --verbose
 npm run test:contract
 ```
 
-- **Unitarias selectivas:** 10 pruebas en < 1 s, solo sobre el cliente HTTP de Booking (riesgos R-01, R-02 y R-04). Aíslan la causa exacta de DEF-02 (sin timeout) y DEF-03 (JSON inválido tras bloquear la habitación). Corren en QG-1, antes que todo lo demás.
-- 40 pruebas de integración en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas.
-- Las aserciones verifican **efectos** en ambos servicios, no solo el código HTTP.
+- **Unitarias selectivas:** 10 pruebas en < 1 s, solo sobre el cliente HTTP de Booking (R-01, R-02, R-04), con 100 % de cobertura de ese módulo. Señalan la causa exacta de DEF-02 (sin timeout) y DEF-03 (JSON inválido después de bloquear la habitación). Corren en QG-1, antes que todo lo demás.
+- **Integración:** 40 pruebas en ≈ 9 s, con servicios reales y un **stub** de Inventory para simular caídas, latencia y respuestas corruptas. Las aserciones verifican **efectos** en ambos servicios, no solo el código HTTP.
 - Concurrencia: 5 solicitudes simultáneas → exactamente una 201.
 - **Pact:** 6 contratos. El mock del consumidor se verifica contra el proveedor real; por eso no puede quedar desactualizado.
-- Validación de las pruebas con **mutaciones**: el mutante "ignorar la disponibilidad" solo lo detectó IT-10 (con el stub).
+- **Las pruebas también se probaron:** mutaciones intencionales del código. El mutante "ignorar la disponibilidad" solo lo detectó IT-10; las 6 mutaciones del cliente HTTP las detectaron las unitarias; los 4 cambios incompatibles del proveedor los detectó Pact.
 
-**Mensaje clave:** "Los defectos se documentan como pruebas `test.failing`: el pipeline sigue verde, pero el defecto queda registrado y ejecutable".
+**Mensaje clave:** "Los defectos se documentan como pruebas `test.failing`: el pipeline sigue verde, pero el defecto queda registrado y avisará cuando alguien lo corrija".
 
-**Plan B:** si la ejecución en vivo falla o tarda, mostrar el reporte JUnit del artifact del run verde.
+**Transición:** "Las pruebas de API no ven lo que ve el usuario. Ahí apareció el defecto más grave".
 
 ## 4. UI (1,5 min)
 
-**Mostrar:** reporte de Playwright (`npx playwright show-report`) y el test de UI-07.
+**Mostrar:** reporte de Playwright y el test de UI-07.
 
-- 12 escenarios, selectores accesibles (`getByLabel`, `getByRole`), Page Object, sin esperas fijas, datos restablecidos antes de cada prueba.
-- **DEF-05 – XSS almacenado (crítico):** un nombre con `<img onerror=…>` ejecuta código en el navegador de todos los usuarios.
+- 12 casos en 7 escenarios: selectores accesibles (`getByLabel`, `getByRole`), Page Object, sin esperas fijas, datos restablecidos antes de cada prueba.
+- **DEF-05 – XSS almacenado (crítico):** un nombre con `<img onerror=…>` ejecuta código en el navegador de **todos** los usuarios que abran el listado.
 
 **Mensaje clave:** "La UI encontró el defecto más grave del proyecto, y ninguna prueba de API lo habría detectado: la API guarda el texto correctamente; el problema está en cómo el navegador lo muestra".
 
+**Transición:** "Funcionalmente sabemos qué falla. La siguiente pregunta es cuánto aguanta".
+
 ## 5. Rendimiento (3 min)
 
-**Mostrar:** `performance/results/stress-report.html`, el informe k6 §4–§5 y `breakpoint-report.html`.
+**Mostrar:** `performance/results/stress-report.html`, el informe k6 §4–§5 (incluida la §4.6, el smoke del PR #2) y `breakpoint-report.html`.
 
-- Modelo de usuarios 75 % consulta / 25 % reserva; dataset fijo de 1000 habitaciones; métricas separadas por flujo.
+- Modelo de usuarios 75 % consulta / 25 % reserva; dataset fijo de 1000 habitaciones; métricas y thresholds separados por flujo.
 - Smoke, Load, Stress y Spike: **todos los thresholds cumplidos, 0 % errores en más de 130 000 solicitudes**.
-- **Hallazgo:** el stress a 60 VUs no degradó el sistema (≈ 50 req/s). En lugar de inflar VUs se diseñó un **breakpoint** con modelo abierto: hasta ≈ 600 req/s sin incumplir, pero el **gateway llegó al 100 % de CPU** mientras Inventory estaba al 40 % y Booking al 0 %.
+- **Hallazgo:** el stress a 60 VUs no degradó el sistema (≈ 50 req/s). En lugar de inflar VUs se diseñó un **breakpoint** con modelo abierto (llegadas por segundo): hasta ≈ 600 req/s sin incumplir, pero el **gateway llegó al 100 % de CPU** mientras Inventory estaba al 40 % y Booking al 0 %.
 - La medición por salto confirma que el gateway multiplica por ≈ 5 la latencia, en local y en CI.
+- Los thresholds son el Quality Gate: si se incumplen, k6 termina con error y el pipeline se detiene. En el PR #2 las consultas siguieron en 4 ms, pero la reserva subió a ≈ 2 s: **solo los thresholds por flujo detectaron la regresión** (informe §4.6).
 
 **Mensaje clave:** "No escondimos que el stress no encontró el límite: cambiamos el modelo de carga y encontramos el cuello de botella".
 
-## 6. Pipeline y Quality Gates (2,5 min)
+**Transición:** "Todo esto no sirve si depende de que alguien se acuerde de ejecutarlo. Por eso lo automatizamos".
 
-**Mostrar:** Actions → run verde (grafo + tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado.
+## 6. Pipeline, Quality Gates y despliegue (2,5 min)
 
-- Integración y contrato en paralelo; UI espera a ambos; smoke al final; el job **Quality Gate** consolida todo y es el check obligatorio de `main`.
-- Demostración de bloqueo:
-  - PR #1 → integración.
-  - PR #3 → contrato (y la integración muestra el impacto real: se rechazan todas las reservas).
+**Mostrar:** Actions → run verde (grafo + tabla del Quality Gate) → los 3 PR rojos → *Settings → Branches* → PR #2 bloqueado → job Deploy → la demo en Render.
+
+- **Orden por costo:** QG-1 (lint + unitarias, segundos) → integración y contrato en paralelo → UI → smoke de k6. El job **Quality Gate** consolida todo y es el check obligatorio de `main`.
+- **Tres bloqueos, tres razones distintas:**
+  - PR #1 → integración (Booking acepta 31 noches).
+  - PR #3 → contrato (Inventory renombra un campo; la integración muestra el impacto: se rechazan todas las reservas).
   - **PR #2 → todas las pruebas funcionales pasan, pero el smoke bloquea por rendimiento.**
-- Protección de `main` (captura 08c): PR obligatorio + check `Quality Gate` requerido, sin excepción para administradores. En el PR #2 el botón *Merge* queda deshabilitado (captura 07). Antes de activar la regla el botón estaba disponible (captura 07a).
-- Camino feliz: el PR #4 (evidencias de la protección) se integró por el flujo *rama → PR → Quality Gate ✅ → merge*.
+- **Protección de `main`:** PR obligatorio + `Quality Gate` requerido, sin excepción para administradores (captura 08c). En el PR #2 el botón *Merge* queda deshabilitado (captura 07); antes de la regla estaba disponible (captura 07a).
+- **Despliegue continuo:** solo después del Quality Gate y solo en `main`, el pipeline despliega en Render. Luego, un smoke contra la URL pública confirma que **corre el mismo commit aprobado**, que responden la interfaz, el gateway, Inventory y Booking, y que los hooks de prueba **no** existen en el ambiente.
 - Artifacts en cada ejecución; load nocturno (QG-6); stress, spike y breakpoint bajo demanda.
 
-**Mensaje clave:** "Sin protección de rama, el pipeline solo avisa; con ella, bloquea. Y bloquea por fallos funcionales, de contrato, de interfaz y de rendimiento".
+**Mensaje clave:** "Sin protección de rama, el pipeline solo avisa; con ella, bloquea. Y lo que pasa el gate se despliega y se verifica solo".
 
-## 7. Conclusiones (1 min)
+**Transición:** "Con toda esta evidencia, podemos responder la pregunta del inicio".
 
-**Mostrar:** Test Strategy §12.5.
+## 7. Conclusiones y recomendación (1 min)
+
+**Mostrar:** Test Strategy §12.5 y la tabla de defectos.
 
 - 69 pruebas automatizadas en verde y 5 defectos reales, todos anticipados por el análisis de riesgos.
-- Cada nivel encontró algo que los demás no habrían detectado: integración → timeout e inconsistencia; contrato → rupturas de API; UI → XSS; rendimiento → cuello de botella del gateway.
-- Recomendación: **no liberar a producción** hasta corregir DEF-05, DEF-02 y DEF-03; escalar el gateway y paginar el listado.
+- Cada nivel encontró algo que los demás no habrían detectado:
+  - unitario → la causa exacta de DEF-02 y DEF-03;
+  - integración → timeout e inconsistencia de estado;
+  - contrato → rupturas de la API;
+  - UI → XSS;
+  - rendimiento → cuello de botella del gateway.
+- **Recomendación:** no liberar a producción hasta corregir DEF-05, DEF-02 y DEF-03; escalar el gateway y paginar el listado.
 
-**Frase de cierre:** "La respuesta a la pregunta inicial es: hoy **no** se puede liberar. Y el pipeline no dejará pasar ningún cambio que empeore la situación".
+**Frase de cierre:** "La respuesta es: hoy **no** se puede liberar. Y el pipeline no dejará pasar ningún cambio que empeore la situación".
 
 ---
 
@@ -137,12 +192,32 @@ npm run test:contract
 |---|---|
 | Riesgos de producto | 9 (3 Críticos, 3 Altos, 2 Medios, 1 Bajo) · RPN máximo 27 (R-01) |
 | Pruebas automatizadas | 69 = 10 unitarias + 40 integración + 6 contrato + 1 verificación del proveedor + 12 UI |
+| Unitarias | < 1 s · 100 % de cobertura del cliente HTTP · 6/6 mutaciones detectadas |
 | Defectos | 5: DEF-05 crítico (XSS), DEF-02 y DEF-03 altos, DEF-04 medio, DEF-01 bajo |
 | Quality Gates | 6: QG-1 a QG-5 bloqueantes en cada PR; QG-6 (load) es una alerta después de integrar |
 | Thresholds del smoke | errores < 1 %, checks > 99 %, p95 consultas < 800 ms, p95 reserva < 1500 ms |
 | Load | 27,9 req/s · p95 consultas 22,3 ms · 0 % errores |
 | Breakpoint | ≈ 600 req/s pico sin incumplir; gateway al 96–118 % de CPU |
 | Costo del gateway | ≈ 5× la latencia de una llamada directa |
+| Demo | https://qa-final.onrender.com/ (deploy solo tras el Quality Gate) |
+
+---
+
+## Dónde está cada entregable
+
+Para responder rápido a "¿dónde está…?":
+
+| Entregable | Dónde |
+|---|---|
+| Test Strategy | `docs/test-strategy.md` (riesgos §4, niveles §5, gates §10, trazabilidad §11, resultados §12) |
+| Pruebas unitarias | `tests/unit/` |
+| Pruebas de integración | `tests/integration/` |
+| Pruebas de contrato | `tests/contract/` y `pacts/` |
+| Pruebas UI | `tests/ui/` |
+| k6 | `performance/scenarios/`, `performance/results/` e informe en `docs/informe-k6.md` |
+| CI/CD | `.github/workflows/ci.yml` y `performance.yml` |
+| Evidencias | `docs/evidencias/` y pestaña *Actions* |
+| Defectos | `docs/defectos.md` |
 
 ---
 
@@ -151,16 +226,20 @@ npm run test:contract
 ### Estrategia y alcance
 
 **¿Por qué tan pocas pruebas unitarias?**
-Porque se aplicaron **solo donde aportan**: lógica aislable que mitiga un riesgo Crítico o Alto. La única pieza que cumple ambas condiciones es el cliente HTTP de Booking (R-01, R-02, R-04): 10 pruebas en menos de 1 s, validadas con 6 mutaciones. El resto del riesgo está en la colaboración entre servicios, así que la base de la estrategia es integración y contrato (distribución *honeycomb*, habitual en microservicios). La validación de datos (R-05, riesgo Medio) se cubre desde la API con 14 casos inválidos y valores límite.
+Porque se aplicaron **solo donde aportan**: lógica aislable que mitiga un riesgo Crítico o Alto. La única pieza que cumple ambas condiciones es el cliente HTTP de Booking (R-01, R-02, R-04): 10 pruebas en menos de 1 s, con 100 % de cobertura del módulo y validadas con 6 mutaciones. El resto del riesgo está en la colaboración entre servicios, así que la base de la estrategia es integración y contrato (distribución *honeycomb*, habitual en microservicios). La validación de datos (R-05, riesgo Medio) se cubre desde la API con 14 casos inválidos y valores límite.
 
 **¿Qué aportan las unitarias que no aporte la integración?**
-Precisión y velocidad. IT-08 demuestra que Booking se cuelga si Inventory es lento; UT-06 señala la línea exacta: `fetch` sin `AbortSignal`. IT-06 demuestra que la habitación queda bloqueada; UT-07 muestra la causa: el cliente rechaza un cuerpo no JSON después de que Inventory ya reservó. Además, corren en QG-1 y dan feedback antes que cualquier otra suite.
+Precisión y velocidad. IT-08 demuestra que Booking se cuelga si Inventory es lento; UT-06 señala la causa exacta: `fetch` sin `AbortSignal`. IT-06 demuestra que la habitación queda bloqueada; UT-07 muestra por qué: el cliente rechaza un cuerpo no JSON después de que Inventory ya reservó. Además, corren en QG-1 y dan feedback antes que cualquier otra suite.
+
+**¿Cuál es la cobertura de código?**
+El cliente HTTP tiene 100 % de cobertura con las unitarias. No se fijó un porcentaje global como objetivo: las pruebas de integración ejecutan los servicios como procesos separados, y la métrica que guía la estrategia es la **cobertura de riesgos** (9/9 riesgos de producto con al menos una prueba). Además, la calidad de las pruebas se verificó con mutaciones, que es más exigente que la cobertura de líneas: una línea puede ejecutarse sin que ninguna aserción la verifique.
 
 **¿Modificaron la aplicación? ¿No era solo probarla?**
-Solo se hicieron cambios de **testabilidad**, sin alterar la lógica de negocio:
+Solo se hicieron cambios de **testabilidad y observabilidad**, sin alterar la lógica de negocio:
 1. Hooks `/__test/*` que existen únicamente con `TEST_MODE=true`; en modo normal responden 404.
-2. Extracción del cliente HTTP de Booking a `inventory-client.js` para Pact, verificada con las 40 pruebas de integración antes y después.
+2. Extracción del cliente HTTP de Booking a `inventory-client.js`, verificada con las 40 pruebas de integración antes y después.
 3. Puerto del gateway configurable.
+4. `GET /api/version`, que informa el commit desplegado para verificar el deploy.
 
 Los defectos encontrados **no** se corrigieron, a propósito.
 
@@ -170,7 +249,7 @@ El objetivo era evaluar la calidad y dar una recomendación de entrega, no desar
 ### Integración y contrato
 
 **¿Por qué `test.failing` en lugar de dejar la prueba en rojo?**
-Una prueba roja permanente bloquearía todos los PR por un problema ya conocido y priorizado, y el equipo terminaría ignorando el pipeline. `test.failing` mantiene el gate útil, documenta el defecto de forma ejecutable y **falla cuando alguien lo corrige**, obligando a convertirla en prueba normal.
+Una prueba roja permanente bloquearía todos los PR por un problema ya conocido y priorizado, y el equipo terminaría ignorando el pipeline. `test.failing` mantiene el gate útil, documenta el defecto de forma ejecutable y **falla cuando alguien lo corrige**, obligando a convertirla en prueba normal. Se verificó que cada una falla por el motivo correcto.
 
 **¿El mock de Pact no tiene el mismo problema que cualquier mock?**
 No: lo que se declara en el mock del consumidor se convierte en el contrato, y el proveedor real debe cumplirlo en su propia verificación. Se demostró con 4 cambios incompatibles, todos detectados (incluido un cambio de formato de fecha que una validación superficial habría dejado pasar).
@@ -198,22 +277,37 @@ Además, en CI las latencias absolutas fueron 4–6 veces menores que en el port
 **k6 corre en la misma máquina que la aplicación. ¿Eso no distorsiona la medición?**
 Sí, y está declarado como limitación. Por eso el breakpoint se detuvo en ≈ 600 req/s: más allá, k6 competiría por la CPU con el sistema bajo prueba. Para el smoke en CI es aceptable, porque su objetivo es detectar regresiones grandes, no medir capacidad. La recomendación es ejecutar k6 en una máquina separada.
 
+**¿Por qué no hicieron pruebas de carga contra Render?**
+Porque es un plan gratuito con recursos compartidos y limitados: se mediría la infraestructura de Render, no la aplicación, y además se usaría un servicio compartido de forma abusiva. Las pruebas de carga se ejecutan en un ambiente controlado (local y CI); contra Render solo se ejecuta un smoke funcional.
+
 **¿Por qué el load (QG-6) no bloquea el merge?**
 Dura 6 minutos, así que se ejecuta después de integrar en `main` y cada noche. En cada PR se ejecuta el smoke, que sí bloquea. El enunciado recomienda exactamente esa distribución. El load actúa como alerta temprana de degradación.
 
-### Pipeline
+### Pipeline y despliegue
 
 **¿Por qué el job Quality Gate depende de todos los jobs y no solo del último?**
 Porque necesita leer el resultado de **cada uno** para publicar la tabla resumen. Con `if: always()` se ejecuta aunque un job anterior falle o se omita. Además, la rama protegida exige un único check estable (`Quality Gate`), en lugar de una lista que habría que actualizar cada vez que se agrega un job.
 
+**¿Por qué las unitarias van en QG-1 y no en un job propio?**
+Tardan menos de un segundo: un job aparte costaría más en arranque (máquina, checkout, `npm ci`) que en ejecución. Al ir junto al lint, el pipeline falla en segundos ante el error más barato de detectar, antes de levantar servicios o navegadores.
+
 **¿Por qué la protección de rama no exige aprobaciones?**
 El proyecto lo desarrolla una persona y GitHub no permite aprobar el propio PR; exigir aprobación impediría todo merge. En un equipo real se exigiría al menos una revisión. La regla sí es estricta en lo que importa: PR obligatorio, Quality Gate requerido y sin excepción para administradores.
 
-**¿Por qué el deploy está inactivo?**
-El enunciado lo plantea como opcional. El job está implementado: solo se ejecuta en `main` y después del Quality Gate. Sin el secreto `RENDER_DEPLOY_HOOK` se omite con un aviso; para activarlo basta con configurar el secreto.
+**¿Cómo saben que el despliegue salió bien?**
+Después de ordenar el deploy, el pipeline consulta `GET /api/version` hasta que la URL pública informa **el mismo commit** que aprobó el Quality Gate; así se evita probar por error la versión anterior. Luego verifica la interfaz, el gateway, Inventory, Booking y que los hooks de prueba devuelvan 404. Si algo falla, el workflow queda en rojo.
+
+**¿Por qué Render tiene el Auto-Deploy desactivado?**
+Porque con Auto-Deploy Render desplegaría cada commit de `main` por su cuenta, sin esperar al Quality Gate. Desactivado, **solo el pipeline puede ordenar el despliegue**, y solo después de que todos los controles pasaron.
+
+**¿El XSS no queda expuesto en la demo pública?**
+Sí, y es una decisión consciente: es un ambiente de demostración con datos en memoria que se borran al reiniciar. Refuerza la recomendación: para un despliegue productivo, DEF-05 es bloqueante.
+
+**¿El merge es manual? ¿Eso es entrega continua?**
+El merge es manual por diseño: el pipeline decide si el cambio **puede** entrar (calidad) y una persona decide si **debe** entrar (negocio, momento). Desde el merge en adelante todo es automático: pruebas en `main`, deploy, verificación y load. Con *auto-merge* de GitHub, la integración también se haría sola cuando el gate aprueba.
 
 **¿Cómo garantizan que las pruebas no son inestables?**
-- Reset de datos antes de cada prueba.
+- Reset de datos antes de cada prueba; las unitarias no tienen estado.
 - Puertos dinámicos o dedicados.
 - Ejecución serial donde hay estado compartido.
 - Aserciones con espera automática, sin `sleep`.
@@ -226,14 +320,15 @@ No se observaron variaciones en las ejecuciones realizadas.
 **¿Qué harían con más tiempo?**
 - Corregir los defectos en una rama y mostrar cómo los `test.failing` se convierten en pruebas normales.
 - Una prueba soak para confirmar o descartar el crecimiento de memoria del gateway.
-- Publicar los contratos en un Pact Broker con `can-i-deploy`.
+- Publicar los contratos en un Pact Broker con `can-i-deploy` antes de desplegar.
 - Ejecutar k6 en una máquina separada y agregar umbrales de regresión relativa.
 
 ---
 
 ## Consejos para la defensa
 
-- Ante una pregunta difícil, responder con **evidencia concreta** (una prueba, una captura, una cifra), no con generalidades.
-- Si no se sabe algo, decirlo y explicar cómo se averiguaría: es preferible a inventar.
-- Reconocer las limitaciones antes de que las señalen: k6 en la misma máquina, thresholds de laboratorio, deploy inactivo. Presentarlas como decisiones conscientes suma puntos.
-- Mantener el hilo conductor: **riesgo → prueba → gate → decisión de entrega**.
+- **Responder con evidencia:** una prueba, una captura o una cifra, no generalidades.
+- **Reconocer las limitaciones antes de que las señalen:** k6 en la misma máquina, thresholds de laboratorio, plan gratuito de Render. Presentarlas como decisiones conscientes suma puntos.
+- **Si no se sabe algo,** decirlo y explicar cómo se averiguaría; es preferible a inventar.
+- **Mirar al tribunal, no a la pantalla:** la pantalla muestra la evidencia; el mensaje lo das tú.
+- **Volver siempre al hilo conductor:** riesgo → prueba → gate → decisión de entrega.

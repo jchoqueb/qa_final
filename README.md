@@ -3,7 +3,7 @@
 [![Reserva360 CI](https://github.com/jchoqueb/qa_final/actions/workflows/ci.yml/badge.svg)](https://github.com/jchoqueb/qa_final/actions/workflows/ci.yml)
 [![Reserva360 Performance](https://github.com/jchoqueb/qa_final/actions/workflows/performance.yml/badge.svg)](https://github.com/jchoqueb/qa_final/actions/workflows/performance.yml)
 
-Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. Sobre la aplicación Reserva360 (tres servicios Node.js) se diseñó y automatizó una estrategia de calidad con pruebas de **integración, contrato, UI y rendimiento**, integradas en un pipeline CI/CD con **Quality Gates** que bloquean la entrega.
+Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. Sobre la aplicación Reserva360 (tres servicios Node.js) se diseñó y automatizó una estrategia de calidad guiada por riesgos, con pruebas **unitarias (selectivas), de integración, contrato, UI y rendimiento**, integradas en un pipeline CI/CD con **Quality Gates** que bloquean la entrega y un **despliegue continuo** que se verifica automáticamente.
 
 **Autor:** Juan Choque Baldiviezo
 
@@ -20,11 +20,13 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 | Contrato consumidor/proveedor | Pact | 6 contratos + verificación del proveedor | ✅ 6/6 · ✅ proveedor |
 | UI end-to-end | Playwright | 12 (7 escenarios) | ✅ 12/12 |
 | Rendimiento | k6 | Smoke, Load, Stress, Spike + Breakpoint | ✅ todos los thresholds · 0 % errores en > 130 000 solicitudes |
-| Pipeline CI/CD | GitHub Actions | 6 Quality Gates | ✅ bloqueo verificado ante fallos funcionales, de contrato y de rendimiento |
+| Pipeline CI/CD | GitHub Actions | 6 Quality Gates + deploy | ✅ bloqueo verificado ante fallos funcionales, de contrato y de rendimiento · rama protegida · deploy verificado en Render |
 
 **5 defectos reales encontrados**, entre ellos un **XSS almacenado (crítico)** y la **falta de timeout entre servicios**. Detalle en [docs/defectos.md](docs/defectos.md).
 
 **Cuello de botella identificado:** el gateway (saturación de CPU desde ≈ 200–250 req/s; multiplica por ≈ 5 la latencia de una consulta). Detalle en [docs/informe-k6.md](docs/informe-k6.md).
+
+**Recomendación:** no liberar a producción hasta corregir DEF-05, DEF-02 y DEF-03; escalar el gateway y paginar el listado de habitaciones.
 
 ---
 
@@ -35,8 +37,8 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 | [Test Strategy](docs/test-strategy.md) | Alcance, análisis de riesgos (FMEA), enfoque por nivel, herramientas, datos, criterios, Quality Gates, trazabilidad, resultados y conclusiones |
 | [Informe de rendimiento](docs/informe-k6.md) | Diseño de la carga, resultados, thresholds, cuellos de botella y recomendaciones |
 | [Registro de defectos](docs/defectos.md) | DEF-01 a DEF-05 con pasos, resultado esperado/obtenido, causa e impacto |
-| [Guion de la presentación](docs/presentacion.md) | Estructura de la demostración técnica y preguntas frecuentes |
-| [Evidencias](docs/evidencias/) | Capturas de las ejecuciones del pipeline |
+| [Guion de la presentación](docs/presentacion.md) | Agenda con tiempos, diapositivas sugeridas, guion por bloque, cifras clave y preguntas frecuentes |
+| [Evidencias](#evidencias) | Capturas del pipeline: ejecuciones aprobadas y bloqueadas, protección de rama y despliegue |
 
 ---
 
@@ -155,23 +157,33 @@ flowchart LR
 - **Deploy continuo:** en cada push a `main` que aprueba el Quality Gate, el pipeline ordena el despliegue a Render mediante un *deploy hook* (secreto `RENDER_DEPLOY_HOOK`; Auto-Deploy de Render desactivado). Luego, [scripts/post-deploy-smoke.js](scripts/post-deploy-smoke.js) espera a que la URL pública ejecute **el mismo commit** (`/api/version`) y verifica la interfaz, el gateway, Inventory, Booking y que los hooks `/__test/*` **no** existan en el ambiente.
 - [.github/workflows/performance.yml](.github/workflows/performance.yml): **Load** en cada push a `main` y todas las noches; **Stress, Spike y Breakpoint** bajo demanda (*Actions → Reserva360 Performance → Run workflow*).
 
-**Evidencia de bloqueo** (pull requests de demostración, cerrados sin integrar):
+---
 
-| PR | Defecto intencional | Gate que bloqueó |
+## Evidencias
+
+Todas las capturas están en [docs/evidencias/](docs/evidencias/) y las ejecuciones completas, en la pestaña [Actions](https://github.com/jchoqueb/qa_final/actions).
+
+| Qué se demuestra | Ejecución | Captura |
 |---|---|---|
-| [#1](https://github.com/jchoqueb/qa_final/pull/1) | Booking acepta 31 noches | QG-2 Integración |
-| [#3](https://github.com/jchoqueb/qa_final/pull/3) | Inventory renombra `available` | QG-3 Contrato |
-| [#2](https://github.com/jchoqueb/qa_final/pull/2) | +2 s al registrar una reserva | QG-5 Smoke k6 (las suites funcionales pasan) |
+| Pipeline completo aprobado, con unitarias y deploy verificado | Push a `main` | 10, 11 |
+| Bloqueo por fallo funcional | [PR #1](https://github.com/jchoqueb/qa_final/pull/1) · Booking acepta 31 noches → QG-2 Integración | 04, 04b |
+| Bloqueo por ruptura de contrato | [PR #3](https://github.com/jchoqueb/qa_final/pull/3) · Inventory renombra `available` → QG-3 Contrato | 05, 05b |
+| Bloqueo por rendimiento (las suites funcionales pasan) | [PR #2](https://github.com/jchoqueb/qa_final/pull/2) · +2 s al registrar una reserva → QG-5 Smoke k6 | 06, 06b |
+| Merge bloqueado por la protección de `main` | PR #2 | 07, 08a–08d |
+| Deploy omitido en un pull request | PR #6 | 10a |
+| Load en CI y ejecución nocturna programada | Workflow `Reserva360 Performance` | 01b, 09 |
 
-![Ejecuciones del pipeline](docs/evidencias/01b-actions-ejecuciones-con-programado.png)
+Los PR #1, #2 y #3 son demostraciones con defectos intencionales y se cerraron sin integrar.
 
-El primer run (*Reserva360 Performance #4: Scheduled*) es la ejecución nocturna automática del escenario Load.
+### Pipeline aprobado
 
-**Pipeline aprobado** (push a `main`): los 8 jobs en verde; integración y contrato en paralelo.
+Los 8 jobs en verde: QG-1 con las 10 pruebas unitarias, integración y contrato en paralelo, UI, smoke de k6, Quality Gate y deploy a Render.
 
-![Grafo del pipeline aprobado](docs/evidencias/02-pipeline-verde-grafo.png)
+![Pipeline en main con deploy a Render](docs/evidencias/10-deploy-render-grafo.png)
 
-![Quality Gate aprobado](docs/evidencias/03-quality-gate-aprobado.png)
+![Quality Gate con unitarias](docs/evidencias/11-quality-gate-con-unitarias.png)
+
+### Bloqueos: tres razones distintas
 
 **PR #1 – fallo funcional:** QG-2 Integración falla; UI, smoke y deploy se omiten.
 
@@ -185,45 +197,48 @@ El primer run (*Reserva360 Performance #4: Scheduled*) es la ejecución nocturna
 
 ![PR #3: tabla del Quality Gate](docs/evidencias/05b-pr3-quality-gate-resumen.png)
 
-**PR #2 – regresión de rendimiento:** validación, integración, contrato y UI pasan; **solo el smoke de k6 (QG-5) falla** y el Quality Gate bloquea el cambio.
+**PR #2 – regresión de rendimiento:** validación, integración, contrato y UI pasan; **solo el smoke de k6 (QG-5) falla** y el Quality Gate bloquea el cambio. Las consultas siguen en p95 4,2 ms, pero la creación de reserva sube a p95 ≈ 2,04 s y se incumplen los dos thresholds del flujo de reserva.
 
 ![PR #2: falla el smoke de rendimiento](docs/evidencias/06-pr2-regresion-rendimiento-grafo.png)
 
-Resumen del smoke en el PR #2: consultas dentro de objetivo (p95 4,2 ms), pero la creación de reserva sube a p95 ≈ 2,04 s y se incumplen los dos thresholds del flujo de reserva:
-
 ![PR #2: thresholds incumplidos en el smoke](docs/evidencias/06b-pr2-smoke-falla.png)
 
-**Load en CI** (workflow `Reserva360 Performance`, push a `main`): 5/5 thresholds cumplidos.
+### Protección de la rama `main`
 
-![Load en CI](docs/evidencias/09-ci-load-resumen.png)
+PR obligatorio (sin push directo), check **`Quality Gate`** requerido y sin excepción para administradores. Todo cambio sigue el flujo *rama → PR → Quality Gate ✅ → merge*. En el PR #2, aunque 5 checks pasan, fallan QG-5 y Quality Gate, y el botón *Merge pull request* queda deshabilitado.
 
-**Protección de la rama `main`:** PR obligatorio (sin push directo), check **`Quality Gate`** requerido y sin excepción para administradores. Todo cambio sigue el flujo *rama → PR → Quality Gate ✅ → merge*.
+![PR #2: merge bloqueado](docs/evidencias/07-pr2-merge-bloqueado.png)
+
+![Quality Gate como check requerido](docs/evidencias/08c-proteccion-rama-quality-gate-requerido.png)
+
+<details>
+<summary>Resto de la configuración de la regla (08a, 08b, 08d)</summary>
 
 ![Regla de protección de main](docs/evidencias/08a-proteccion-rama-lista.png)
 
 ![PR obligatorio antes del merge](docs/evidencias/08b-proteccion-rama-pr-requerido.png)
 
-![Quality Gate como check requerido](docs/evidencias/08c-proteccion-rama-quality-gate-requerido.png)
-
 ![Sin bypass para administradores](docs/evidencias/08d-proteccion-rama-sin-bypass.png)
 
-**Merge bloqueado en el PR #2:** aunque 5 checks pasan, fallan QG-5 y Quality Gate, y el botón *Merge pull request* queda deshabilitado.
+</details>
 
-![PR #2: merge bloqueado](docs/evidencias/07-pr2-merge-bloqueado.png)
+### Despliegue continuo
 
-**Despliegue continuo a Render:** en `main`, después del Quality Gate, el job *Deploy · demo (Render)* ordena el despliegue y verifica la URL pública. Render ejecuta exactamente el commit aprobado (`GET /api/version`).
-
-![Pipeline en main con deploy a Render](docs/evidencias/10-deploy-render-grafo.png)
-
-En un pull request el deploy se omite por diseño: nada sin integrar llega al ambiente.
+En `main`, después del Quality Gate, el job *Deploy · demo (Render)* ordena el despliegue y verifica la URL pública: Render ejecuta exactamente el commit aprobado (`GET /api/version`). En un pull request el deploy se omite por diseño: nada sin integrar llega al ambiente.
 
 ![PR #6: deploy omitido en el pull request](docs/evidencias/10a-pr6-deploy-omitido-en-pr.png)
 
 ![Demo desplegada en Render](docs/evidencias/10c-demo-render.png)
 
-**Quality Gate con pruebas unitarias:** QG-1 incluye las 10 pruebas unitarias; 69 pruebas automatizadas en total.
+### Rendimiento en CI
 
-![Quality Gate con unitarias](docs/evidencias/11-quality-gate-con-unitarias.png)
+**Load en CI** (workflow `Reserva360 Performance`, push a `main`): 5/5 thresholds cumplidos, mismo volumen que en local (±2 %).
+
+![Load en CI](docs/evidencias/09-ci-load-resumen.png)
+
+El primer run de la lista (*Reserva360 Performance #4: Scheduled*) es la ejecución nocturna automática del escenario Load.
+
+![Ejecuciones del pipeline](docs/evidencias/01b-actions-ejecuciones-con-programado.png)
 
 ---
 
@@ -244,7 +259,9 @@ En un pull request el deploy se omite por diseño: nada sin integrar llega al am
 │   ├── lib/                     Configuración, flujos, thresholds, resumen
 │   ├── scenarios/               smoke, load, stress, spike, breakpoint
 │   └── results/                 Resultados de la ejecución de referencia
-├── scripts/ci-summary.js        Evaluación del Quality Gate en CI
+├── scripts/
+│   ├── ci-summary.js            Evaluación del Quality Gate en CI
+│   └── post-deploy-smoke.js     Verificación del ambiente desplegado
 ├── .github/workflows/           ci.yml, performance.yml
 └── docs/                        Estrategia, informe k6, defectos, presentación, evidencias
 ```
@@ -259,6 +276,7 @@ En un pull request el deploy se omite por diseño: nada sin integrar llega al am
 - **Unitarias selectivas:** solo para la lógica aislable de riesgos Críticos y Altos (el cliente HTTP de Booking: R-01, R-02, R-04), con `fetch` simulado. Señalan la causa exacta de DEF-02 y DEF-03 en menos de 1 s.
 - **Validación de las propias pruebas:** mutaciones intencionales del código para confirmar que las suites detectan regresiones.
 - **Medición por salto en k6:** la misma consulta vía gateway y directa a Inventory para aislar el costo del gateway.
+- **Deploy verificado, no solo ordenado:** el pipeline confirma que la URL pública ejecuta el commit aprobado (`/api/version`) antes de ejecutar el smoke, y rechaza configuraciones inválidas del ambiente en lugar de reportarlas como éxito.
 
 ---
 

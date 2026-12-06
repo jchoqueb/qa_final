@@ -1,6 +1,6 @@
 # Registro de defectos – Reserva360
 
-Defectos identificados durante la ejecución de la estrategia de pruebas. Cada defecto está asociado a un riesgo (ver [Test Strategy §4](test-strategy.md#4-análisis-de-riesgos)) y a una prueba automatizada que lo reproduce.
+Defectos identificados durante la ejecución de la estrategia de pruebas (2026-12-05 y 2026-12-06). Cada defecto está asociado a un riesgo (ver [Test Strategy §4](test-strategy.md#4-análisis-de-riesgos)) y a una prueba automatizada que lo reproduce.
 
 **Convención:** las pruebas que documentan un defecto abierto usan `test.failing` (Jest) o `test.fail` (Playwright). Describen el comportamiento **correcto**; Jest las reporta como aprobadas mientras el defecto exista y **fallarán cuando se corrija**, indicando que deben convertirse en pruebas normales. Así el defecto queda documentado de forma ejecutable sin bloquear el pipeline por un problema ya conocido y priorizado.
 
@@ -13,7 +13,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 | DEF-01 | La ruta raíz `/api/inventory` del gateway responde 404 | Baja | R-08 | IT-09 | Abierto |
 | DEF-02 | Booking no aplica timeout a las llamadas a Inventory | Alta | R-01 | IT-08, UT-06 | Abierto |
 | DEF-03 | Habitación bloqueada sin reserva tras un fallo posterior al bloqueo | Alta | R-04 | IT-06 (causa aislada en UT-07) | Abierto |
-| DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | R-05 | IT-04 | Abierto |
+| DEF-04 | Validación de `customerName` inconsistente entre UI y API | Media | R-05 | IT-04, UI-04 | Abierto |
 | DEF-05 | XSS almacenado en el listado de reservas | **Crítica** | R-06 | UI-07 | Abierto |
 
 ---
@@ -47,7 +47,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 |---|---|
 | Severidad | Alta |
 | Componente | Booking API (`src/booking.js`) |
-| Prueba | `tests/integration/booking-inventory-failures.test.js` → `[DEF-02] responde de forma controlada en menos de 3000 ms aunque Inventory tarde 6000 ms` |
+| Pruebas | `tests/integration/booking-inventory-failures.test.js` → `[DEF-02] responde de forma controlada en menos de 3000 ms aunque Inventory tarde 6000 ms` · `tests/unit/inventory-client.test.js` → `UT-06 [DEF-02] cada llamada a Inventory define un límite de tiempo (AbortSignal)` |
 
 **Pasos para reproducir**
 1. Iniciar Booking apuntando a un Inventory que tarde en responder (en la prueba: stub con 6 s de demora en `/availability`).
@@ -56,7 +56,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 **Resultado esperado:** respuesta controlada (503 `INVENTORY_SERVICE_UNAVAILABLE`) dentro de un tiempo acotado.
 **Resultado obtenido:** la solicitud queda esperando mientras Inventory no responda; el cliente de la prueba aborta a los 3 s (`TimeoutError`).
 
-**Causa:** las llamadas `fetch` a Inventory no definen timeout ni señal de cancelación.
+**Causa:** las llamadas `fetch` de `src/inventory-client.js` no definen timeout ni señal de cancelación (aislado en UT-06).
 
 **Impacto:** ante un Inventory lento, las solicitudes de reserva se acumulan, consumen conexiones y memoria de Booking y el usuario no recibe respuesta. Es la causa raíz del riesgo de mayor prioridad (R-01, RPN 27).
 
@@ -70,7 +70,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 |---|---|
 | Severidad | Alta |
 | Componente | Booking API (`src/booking.js`) |
-| Prueba | `tests/integration/booking-inventory-failures.test.js` → `[DEF-03] no deja la habitación bloqueada en Inventory si la reserva no se registra` |
+| Pruebas | `tests/integration/booking-inventory-failures.test.js` → `[DEF-03] no deja la habitación bloqueada en Inventory si la reserva no se registra` · `tests/unit/inventory-client.test.js` → `UT-07` (causa) |
 
 **Pasos para reproducir**
 1. Inventory (stub con estado) bloquea la habitación en `POST /rooms/R101/reserve` y responde un cuerpo no procesable (simula una respuesta truncada).
@@ -79,7 +79,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 **Resultado esperado:** si la reserva no se registra, la habitación vuelve a quedar disponible (compensación).
 **Resultado obtenido:** Booking responde 503 y no registra la reserva, pero **la habitación permanece bloqueada** en Inventory.
 
-**Causa:** Booking no implementa compensación ante fallos posteriores al bloqueo, e Inventory no expone una operación para liberar una habitación.
+**Causa:** el cliente HTTP rechaza la respuesta no procesable después de que Inventory ya bloqueó la habitación (UT-07), y Booking no implementa compensación ante ese fallo; además, Inventory no expone una operación para liberar una habitación.
 
 **Impacto:** la habitación queda inutilizable de forma permanente (hasta reiniciar Inventory), sin reserva asociada. Inconsistencia de datos entre servicios.
 
@@ -103,7 +103,7 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 
 **Causa:** la regla de longitud mínima existe solo en el formulario (`minlength="2"`); la API únicamente verifica que el nombre no esté vacío.
 
-**Impacto:** cualquier cliente que no use la UI (u otra integración) puede registrar datos que la UI considera inválidos. A la inversa, un nombre de solo espacios supera la validación HTML y la API lo rechaza (se verificará en UI-04).
+**Impacto:** cualquier cliente que no use la UI (u otra integración) puede registrar datos que la UI considera inválidos. A la inversa, un nombre de solo espacios supera la validación HTML y la API lo rechaza (verificado en UI-04).
 
 **Corrección sugerida:** aplicar la misma regla en la API (longitud mínima tras `trim`) y mantener la validación de la UI como ayuda al usuario.
 
@@ -127,6 +127,6 @@ Defectos identificados durante la ejecución de la estrategia de pruebas. Cada d
 
 **Causa:** `loadBookings` construye las filas con `innerHTML` interpolando `customerName` sin escapar. La API acepta cualquier texto como nombre.
 
-**Impacto:** cualquier visitante anónimo puede almacenar JavaScript que se ejecuta en el navegador de **todas** las personas que abren la aplicación (robo de sesión, modificación de la página, redirecciones). El formulario no requiere autenticación.
+**Impacto:** cualquier visitante anónimo puede almacenar JavaScript que se ejecuta en el navegador de **todas** las personas que abren la aplicación (robo de sesión, modificación de la página, redirecciones). El formulario no requiere autenticación. El ambiente de demostración en Render también lo expone; se acepta porque sus datos están en memoria y se borran al reiniciar, pero el defecto es **bloqueante para un despliegue productivo**.
 
 **Corrección sugerida:** construir las filas con `textContent` / `document.createElement` (o escapar el contenido) y, como defensa adicional, una política Content-Security-Policy que bloquee manejadores inline.
