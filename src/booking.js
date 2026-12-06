@@ -38,6 +38,8 @@ app.post("/bookings", async (req, res) => {
       status: "CONFIRMED",
       createdAt: new Date().toISOString()
     };
+    // DEMO: regresión de rendimiento intencional (procesamiento lento simulado)
+    await new Promise(resolve => setTimeout(resolve, 2000));
     bookings.push(booking);
     res.status(201).json({ data: booking });
   } catch (_error) {
