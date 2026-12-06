@@ -4,7 +4,7 @@
 |---|---|
 | Proyecto | Reserva360 – Estrategia integral de aseguramiento de calidad |
 | Módulo | QA Automation y Estrategias de Testing Modernas – Proyecto final (Semana 8) |
-| Versión del documento | 2.1 – versión final con resultados (sección 12) y nivel unitario selectivo (§5.0) |
+| Versión del documento | 2.2 – versión final: resultados (§12), nivel unitario selectivo (§5.0) y despliegue continuo verificado |
 | Repositorio | https://github.com/jchoqueb/qa_final |
 | Equipo | _Juan Choque Baldiviezo_ |
 
@@ -12,7 +12,7 @@
 
 ## 1. Objetivo
 
-Definir cómo se evaluará la calidad de Reserva360 en los niveles de **integración, contrato, interfaz de usuario y rendimiento**, y cómo esos controles se automatizan en un pipeline CI/CD que **bloquea la entrega** cuando no se cumplen los Quality Gates.
+Definir cómo se evaluará la calidad de Reserva360 en los niveles de **integración, contrato, interfaz de usuario y rendimiento** (con un nivel **unitario selectivo** para los riesgos más altos), y cómo esos controles se automatizan en un pipeline CI/CD que **bloquea la entrega** cuando no se cumplen los Quality Gates y **despliega y verifica** automáticamente lo que los supera.
 
 La estrategia está guiada por riesgos: cada prueba existe porque mitiga un riesgo identificado (sección 4), y cada Quality Gate indica qué riesgos protege (sección 10). La trazabilidad completa se encuentra en la sección 11.
 
@@ -96,8 +96,8 @@ Los datos se mantienen **en memoria** y se restablecen al reiniciar los procesos
 | Integración Booking ↔ Inventory | Reserva exitosa, no disponible, inexistente, validación, fallos y latencia del proveedor, concurrencia y consistencia de estado |
 | Contrato consumidor/proveedor | Método, ruta, parámetros, códigos HTTP, estructura y tipos de request/response, campos obligatorios y estructura de error |
 | Interfaz de usuario | Carga de habitaciones, restricciones de selección, reserva completa, validaciones, actualización del estado tras reservar, comportamiento ante servicio no disponible |
-| Rendimiento | Tiempos de respuesta, tasa de errores y throughput de consulta y reserva en escenarios smoke, load, stress y spike |
-| Pipeline CI/CD | Ejecución automática de todas las suites, Quality Gates bloqueantes y publicación de evidencias |
+| Rendimiento | Tiempos de respuesta, tasa de errores y throughput de consulta y reserva en escenarios smoke, load, stress y spike, más un breakpoint exploratorio |
+| Pipeline CI/CD | Ejecución automática de todas las suites, Quality Gates bloqueantes, publicación de evidencias, protección de la rama `main` y despliegue continuo con smoke posterior |
 | Análisis estático | Reglas ESLint sobre servicios, frontend, pruebas y scripts k6 |
 
 ### 3.2 Fuera del alcance
@@ -265,7 +265,7 @@ flowchart TB
 - **Consumidor:** se ejercita el cliente HTTP real de Booking (`src/inventory-client.js`) contra el mock server de Pact; si el cliente no realiza exactamente la solicitud declarada, la prueba falla. Las 6 interacciones generan el contrato `pacts/BookingAPI-InventoryAPI.json` (Pact Specification v3).
 - **Refactorización de testabilidad:** las llamadas a Inventory estaban embebidas en el handler `POST /bookings`. Se extrajeron a `src/inventory-client.js` sin cambiar el comportamiento; la equivalencia se verificó con la suite de integración completa (40/40 antes y después, incluidos los 4 defectos conocidos).
 - **Proveedor:** el pact se verifica contra Inventory real. Los *provider states* se preparan con el hook `POST /__test/reset`.
-- Se usan **matchers de tipo y formato** (`like`, `boolean`, `regex` para fechas ISO-8601), de modo que el contrato valida estructura y tipos sin acoplarse a valores concretos.
+- Se usan **matchers de tipo y formato** (`string` para identificadores y mensajes; `regex` para fechas ISO-8601 y `Content-Type`), de modo que el contrato valida estructura y tipos sin acoplarse a valores concretos. Los valores de los que depende la lógica del consumidor (`available`, `reserved`, `status`, códigos de error y de estado HTTP) se fijan con valores exactos.
 
 | ID | Provider state | Request | Response esperada |
 |---|---|---|---|
@@ -285,7 +285,7 @@ flowchart TB
 | Responder 400 en lugar de 409 al reservar no disponible | Proveedor | Verificación fallida (CT-05) |
 | Cliente invoca la reserva con `PUT` en lugar de `POST` | Consumidor | CT-04, CT-05 y CT-06 fallidos |
 
-La misma demostración se repetirá en el pipeline mediante un pull request con un cambio incompatible.
+La demostración se repitió en el pipeline con el PR #3, que renombra `available` (§12.3).
 
 ### 5.3 Interfaz de usuario
 
@@ -455,6 +455,8 @@ flowchart LR
 
 El job **Quality Gate** consolida el resultado de todos los controles y publica una tabla resumen en cada ejecución. La protección de la rama `main` lo exige como check obligatorio, de modo que un PR no puede integrarse si cualquier control falla. Integración y contrato se ejecutan en paralelo; UI espera a ambos y el smoke de rendimiento se ejecuta al final, porque medir el rendimiento de un sistema funcionalmente roto no aporta información.
 
+En `main`, tras el Quality Gate, el job de **deploy** ordena el despliegue a Render (Auto-Deploy desactivado: solo el pipeline puede desplegar) y ejecuta un smoke contra la URL pública. Ese smoke espera a que `GET /api/version` informe el commit aprobado, para no verificar por error la versión anterior. El propio job valida su configuración: un secreto faltante o un deploy hook guardado en una variable pública hacen fallar el workflow en lugar de reportar un deploy exitoso.
+
 ### 10.2 Thresholds de rendimiento
 
 | Métrica | Umbral | Fundamento |
@@ -500,7 +502,7 @@ Riesgos ordenados por RPN. El estado de cada prueba y el resultado se incorporan
 
 ## 12. Resultados y defectos
 
-Resultados de la ejecución final (2026-12-05), en local y en el pipeline de GitHub Actions.
+Resultados de la ejecución final, en local y en el pipeline de GitHub Actions: suites y rendimiento el 2026-12-05; nivel unitario y despliegue continuo el 2026-12-06.
 
 ### 12.1 Resumen de ejecución
 
@@ -554,13 +556,14 @@ El PR #2 demuestra que el pipeline bloquea por **rendimiento** aunque todas las 
 | Ningún defecto crítico abierto sin análisis y decisión documentada | ✅ DEF-05 (crítico) analizado en `defectos.md`; decisión: abierto por estar fuera del alcance de desarrollo, **bloqueante para un despliegue productivo** |
 | Evidencias publicadas como artifacts | ✅ JUnit, pact, reporte Playwright, resultados k6 y log de la aplicación en cada ejecución |
 | Tasa de pruebas inestables | ✅ 0 % en las ejecuciones realizadas (cada suite se ejecutó varias veces en local y al menos dos veces en CI sin variaciones de resultado) |
+| Duración del pipeline < 15 min (§10.3) | ✅ 3–4,5 min por ejecución, incluido el despliegue y su verificación |
 
 ### 12.5 Conclusiones
 
 1. **La estrategia guiada por riesgos fue efectiva:** cada riesgo de producto tiene cobertura y los cinco defectos encontrados corresponden a riesgos identificados antes de escribir las pruebas.
 2. **Cada nivel aportó hallazgos que los otros no habrían detectado:** unitario (causa exacta de DEF-02 y DEF-03 en el cliente HTTP, en menos de 1 s), integración con stub (timeout, consistencia, y un mutante que solo IT-10 detectó), contrato (cambios de forma y formato del proveedor), UI (XSS) y rendimiento (gateway como cuello de botella).
 3. **El sistema cumple holgadamente los objetivos de rendimiento de laboratorio**, pero el gateway limita la capacidad y el listado sin paginación no escala con el inventario.
-4. **El pipeline bloquea la entrega ante fallos funcionales, de contrato y de rendimiento**, verificado con ejecuciones reales.
+4. **El pipeline bloquea la entrega ante fallos funcionales, de contrato y de rendimiento**, verificado con ejecuciones reales; con la rama protegida, ningún cambio llega a `main` sin aprobar el Quality Gate, y lo que lo aprueba se despliega y verifica automáticamente.
 5. **Recomendación de liberación:** no desplegar en un entorno productivo hasta corregir DEF-05 (crítico) y DEF-02/DEF-03 (altos).
 
 ---
@@ -576,3 +579,4 @@ Riesgos que afectan a la capacidad de probar, no al usuario final de Reserva360.
 | RP-03 | Diferencias entre el ambiente local (Windows) y CI (Linux) | 2 | 2 | Media | Dependencias fijadas con `npm ci`; el pipeline es la fuente de verdad para los Quality Gates |
 | RP-04 | Resultados de rendimiento afectados por el hardware local | 3 | 1 | Media | Declarar especificaciones del equipo; comparar solo ejecuciones en las mismas condiciones |
 | RP-05 | Dependencias de desarrollo con vulnerabilidades moderadas reportadas por `npm audit` | 1 | 1 | Baja | Riesgo aceptado: afectan solo a herramientas de prueba (transitivas de Jest), no al código ejecutado en la aplicación; se revisará en cada actualización |
+| RP-06 | **Exposición de credenciales del despliegue** (deploy hook de Render) | 2 | 2 | Media | El hook se guarda solo como secreto de GitHub y Render tiene el Auto-Deploy desactivado. Se materializó una vez durante la configuración (hook guardado como variable pública); se detectó al revisar la ejecución, se regeneró el hook y se agregó una validación automática que rechaza esa configuración |

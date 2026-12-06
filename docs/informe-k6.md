@@ -15,7 +15,7 @@
 - **Los cuatro escenarios obligatorios cumplen todos los thresholds**, con amplio margen: el p95 más alto de consultas fue 22,3 ms (objetivo < 800 ms) y el del flujo de reserva 131,4 ms (objetivo < 1500 ms). Tasa de errores: 0,00 % en las cinco ejecuciones (más de 130 000 solicitudes).
 - **El stress por usuarios virtuales (hasta 60 VUs) no alcanzó el punto de degradación.** Con tiempos de espera realistas, 60 VUs generan ≈ 50 req/s, carga que el sistema absorbe sin esfuerzo.
 - Para encontrar el límite se ejecutó una **prueba de punto de quiebre** con tasa de llegada creciente: hasta ≈ 600 req/s la latencia siguió dentro de objetivo, pero **el gateway alcanzó la saturación de CPU** (≈ 100 % de un núcleo desde ≈ 200–250 req/s) mientras Inventory se mantuvo en ≈ 40 % y Booking en 0 %. **El gateway es el cuello de botella** y el primer componente que limitará la capacidad.
-- La medición por salto muestra que **el gateway multiplica por 4–6 la latencia** de una consulta simple (≈ 1,3 ms directo frente a 4,4–8,2 ms vía gateway).
+- La medición por salto muestra que **el gateway multiplica por 3–6 la latencia** de una consulta simple (≈ 1,3 ms directo frente a 4,4–8,2 ms vía gateway; ≈ 5× en la carga esperada).
 - **El escenario Load se repitió en CI (GitHub Actions, Linux):** mismo volumen (±2 %), latencias 4–6 veces menores y el mismo costo relativo del gateway (≈ 5×), lo que confirma que el hallazgo no depende del equipo local.
 - **El listado de habitaciones no tiene paginación**: con 1003 habitaciones cada respuesta pesa 118 KB y concentra casi todo el volumen transferido (504 MB en 6 minutos de carga).
 
@@ -40,6 +40,7 @@
 3. **Datos en memoria:** no hay base de datos, disco ni red entre servicios, que en un sistema real serían fuentes dominantes de latencia.
 4. **Valores de VUs:** se usaron los de referencia del enunciado (20 / 60 / 40). Como el sistema no se degradó con ellos, se añadió PERF-05 en lugar de inflar arbitrariamente los VUs.
 5. Las ejecuciones se hicieron una vez por escenario. Para comparar versiones se recomienda repetirlas en las mismas condiciones.
+6. **No se ejecutan pruebas de carga contra el ambiente de demostración (Render):** es un plan gratuito con recursos compartidos; se mediría la infraestructura del proveedor y no la aplicación. Allí solo se ejecuta un smoke funcional posterior al despliegue.
 
 ---
 
@@ -160,7 +161,21 @@ El escenario Load se ejecutó también en el workflow `Reserva360 Performance` (
 - **El costo relativo del gateway se mantiene (≈ 5×) en ambos entornos.** El hallazgo del cuello de botella no es un artefacto del equipo local.
 - El máximo aislado de 545,9 ms observado en local no aparece en CI (10,4 ms), lo que refuerza la hipótesis de una pausa puntual del entorno local (§5.1).
 
-### 4.6 Recursos del servidor
+### 4.6 Smoke en CI como Quality Gate (QG-5)
+
+El smoke se ejecuta en **cada pull request y push a `main`**; sus thresholds deciden si el cambio puede integrarse. Se comparó una ejecución normal con el PR #2, que introduce una demora artificial de 2 s al registrar una reserva:
+
+| Métrica | Ejecución normal en CI | PR #2 (regresión intencional) |
+|---|---|---|
+| http_req_failed / checks | 0,00 % / 100 % | 0,00 % / 100 % |
+| p95 consultas (GET) | 4,1 ms ✅ | 4,2 ms ✅ |
+| p95 creación de reserva (POST) | 32,6 ms ✅ | ≈ 2 040 ms ❌ (> 1500 ms) |
+| p95 flujo de reserva completo | 36,2 ms ✅ | ≈ 2 100 ms ❌ (> 1500 ms) |
+| Resultado | Quality Gate aprobado | **Merge bloqueado** |
+
+La regresión no produjo errores ni respuestas incorrectas, por lo que ninguna prueba funcional la habría detectado: solo los thresholds de rendimiento por flujo la bloquearon. Las métricas separadas por flujo fueron decisivas: el p95 de las consultas no cambió y un threshold global habría diluido la degradación.
+
+### 4.7 Recursos del servidor
 
 Muestras de CPU y memoria de cada proceso (`server-resources*.csv`; CPU expresada como porcentaje de **un** núcleo).
 
@@ -210,7 +225,7 @@ Pasar de 5 a 40 VUs en 10 s no produjo errores ni degradación (p95 de consultas
 
 | # | Cuello de botella | Evidencia | Impacto |
 |---|---|---|---|
-| 1 | **Gateway** (proxy en un único proceso Node.js) | 4–6× más latencia que la llamada directa; único servicio que llega a saturación de CPU; consume ≈ 2,7× la CPU de Inventory. Recibe la respuesta completa (`upstream.text()`) antes de reenviarla, lo que retiene en memoria cada respuesta de 118 KB | Limita la capacidad de todo el sistema: todo el tráfico del navegador pasa por él |
+| 1 | **Gateway** (proxy en un único proceso Node.js) | 3–6× más latencia que la llamada directa; único servicio que llega a saturación de CPU; consume ≈ 2,7× la CPU de Inventory. Recibe la respuesta completa (`upstream.text()`) antes de reenviarla, lo que retiene en memoria cada respuesta de 118 KB | Limita la capacidad de todo el sistema: todo el tráfico del navegador pasa por él |
 | 2 | **Listado sin paginación** | 118 KB por respuesta con 1003 habitaciones; 504 MB transferidos en 6 min de carga y 4,6 GB en el breakpoint | Hoy no afecta a la latencia en loopback, pero en una red real el ancho de banda y la serialización JSON escalarían linealmente con el inventario |
 | 3 | **Memoria del gateway** | Crece de ≈ 64 a ≈ 190 MB bajo carga y queda en ≈ 168 MB al terminar | Observación no concluyente: puede ser el comportamiento normal del heap de V8, que no devuelve memoria inmediatamente. Una prueba **soak** confirmaría o descartaría una fuga |
 
