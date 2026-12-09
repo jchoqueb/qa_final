@@ -66,9 +66,35 @@ Dos aclaraciones de vocabulario:
 - Una **prueba** es un escenario (por ejemplo, *IT-04: datos inválidos*). Un **caso** es cada ejecución con datos concretos: IT-04 se ejecuta con 14 entradas inválidas distintas. Total: **30 pruebas y 69 casos**.
 - En microservicios el riesgo está en la **comunicación entre servicios**, no dentro de cada función. Por eso el centro de la estrategia es integración y contrato, y las pruebas unitarias se usan solo donde aportan: el módulo que habla con Inventory.
 
+## 4. Mención especial: pruebas unitarias
+
+> **Concepto: prueba unitaria.** Verifica una pieza de código aislada del resto del sistema. Las dependencias externas (una base de datos, otro servicio) se reemplazan por **dobles de prueba** que responden lo que la prueba necesita. Por eso son las pruebas más rápidas y las que señalan con más precisión dónde está un error.
+
+El enunciado no exigía pruebas unitarias. Las agregamos como **valor adicional**, pero con un criterio estricto: solo donde hay **lógica aislable que mitiga un riesgo Crítico o Alto**. Escribir unitarias para todo habría sumado cantidad sin sumar información.
+
+La única pieza que cumple ambas condiciones es el **cliente HTTP de Booking**: el módulo que hace las dos llamadas a Inventory. Ahí se concentran tres riesgos: Inventory lento o caído (R-01), ruptura de contrato (R-02) y estado inconsistente (R-04).
+
+En estas pruebas no se levanta ningún servidor: la función `fetch` se reemplaza por un doble que simula cada respuesta posible de Inventory (éxito, 404, 409, fallo de red, cuerpo corrupto).
+
+| Indicador | Valor |
+|---|---|
+| Pruebas (casos) | 7 (10) |
+| Duración | menos de 1 segundo |
+| Cobertura del módulo | 100 % |
+| Dónde corren | En el primer gate del pipeline, antes que cualquier otra suite |
+
+**¿Qué aportan si ya existen pruebas de integración?** Precisión y velocidad. La integración muestra el **síntoma**; la unitaria señala la **causa exacta**:
+
+| Defecto | Síntoma (integración) | Causa exacta (unitaria) |
+|---|---|---|
+| DEF-02 | Booking no responde si Inventory tarda 6 s | Cada llamada a `fetch` se hace sin límite de tiempo |
+| DEF-03 | La habitación queda bloqueada sin reserva | El cliente rechaza la respuesta después de que Inventory ya bloqueó la habitación |
+
+> **Técnica: probar las pruebas (*mutation testing*).** ¿Cómo sabemos que estas pruebas detectan errores de verdad? Introdujimos a propósito 6 errores en el cliente HTTP (cambiar el método, la ruta, la codificación, el manejo de errores...) y comprobamos que alguna prueba fallara cada vez. Resultado: **6 de 6 detectados**. Una cobertura del 100 % solo dice que el código se ejecutó; las mutaciones demuestran que las pruebas lo verifican.
+
 ---
 
-## 4. Pruebas de integración
+## 5. Pruebas de integración
 
 > **Concepto: prueba de integración.** Verifica que dos componentes reales colaboran correctamente, incluyendo qué pasa cuando uno de ellos falla.
 
@@ -92,7 +118,7 @@ Una buena prueba verifica **efectos**, no solo el código HTTP: después de cada
 
 ---
 
-## 5. Pruebas de contrato
+## 6. Pruebas de contrato
 
 > **Concepto: prueba de contrato (*consumer-driven*).** El consumidor (Booking) declara qué respuesta necesita del proveedor (Inventory). Esa declaración se guarda como un **contrato** y el proveedor real debe cumplirla.
 
@@ -110,7 +136,7 @@ Escribimos **6 contratos** con Pact: disponibilidad (200), habitación inexisten
 
 ---
 
-## 6. Pruebas de interfaz (UI)
+## 7. Pruebas de interfaz (UI)
 
 > **Concepto: prueba end-to-end de UI.** Automatiza lo que haría una persona en el navegador: abrir la página, completar el formulario y leer el resultado.
 
@@ -125,7 +151,7 @@ Ninguna prueba de API lo habría detectado: la API guarda el texto correctamente
 
 ---
 
-## 7. Pruebas de rendimiento
+## 8. Pruebas de rendimiento
 
 > **Concepto: prueba de rendimiento.** Mide si el sistema responde a tiempo con muchos usuarios y encuentra el componente que se satura primero (el **cuello de botella**).
 
@@ -156,7 +182,7 @@ Detalle completo: [informe de rendimiento](informe-k6.md).
 
 ---
 
-## 8. El pipeline decide
+## 9. El pipeline decide
 
 > **Concepto: Quality Gate.** Un control automático que **bloquea** la entrega si no se cumple un criterio de calidad. Sin bloqueo, una prueba solo informa; con bloqueo, decide.
 
@@ -189,7 +215,7 @@ Dos piezas cierran el circuito:
 
 ---
 
-## 9. La respuesta y lo aprendido
+## 10. La respuesta y lo aprendido
 
 **Cada nivel encontró algo que los demás no habrían visto:**
 
