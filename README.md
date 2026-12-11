@@ -15,6 +15,11 @@ Proyecto final del módulo **QA Automation y Estrategias de Testing Modernas**. 
 
 Cada entregable exigido en el enunciado (§6 *Entregables finales*) y dónde encontrarlo.
 
+## Video de presentacion
+https://youtu.be/uvIAXLyOph0
+
+Enlace alternativo de la presentacion: https://drive.google.com/file/d/16awce-nhsO3pL9iHuLlJjCPLLG65zuq1/view?usp=drive_link
+
 ### Entregables finales → dónde están
 
 | # | Entregable | Dónde está |
